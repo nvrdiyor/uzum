@@ -19,6 +19,7 @@ import {
   type Tone,
 } from '@/components/ui';
 import { SellerConnectionModal } from '@/components/supply/SellerConnectionModal';
+import { ManualSupplyLinks } from '@/components/supply/ManualSupplyLinks';
 import { SupplyPlanForm } from '@/components/supply/SupplyPlanForm';
 import { SUPPLY_API, type SellerConnection, type SupplyPlan, type SupplyPlansResponse } from '@/components/supply/types';
 import '@/components/supply/texts';
@@ -105,6 +106,7 @@ export default function SupplyPlans() {
                             <Badge tone={item.connected ? 'brand' : 'muted'} dot>{t(item.connected ? 'connected' : 'disconnected')}</Badge>
                           </div>
                           {item.lastError ? <p className="mt-1.5 break-words text-sm text-warn-ink">{item.lastError}</p> : null}
+                          {!item.connected && <div className="mt-2"><ManualSupplyLinks storeIds={item.storeIds} /></div>}
                         </div>
                         {data.isOwner ? (
                           <Button variant="outline" size="sm" onClick={() => setConnection(item)}>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  PortalAuthError, PortalWriteError, createPortalSupply, findPortalSlot,
+  PortalAuthError, PortalConnectionError, PortalWriteError, createPortalSupply, findPortalSlot,
   getPortalShopIds, loginPortal, refreshPortal, type PortalTokens,
 } from './portal.js';
 
@@ -62,6 +62,31 @@ test('portal login normalizes a formatted phone like the seller website', async 
     assert.equal(body.get('username'), '998901234567');
     return json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 });
   }, async () => { await loginPortal('+998 (90) 123-45-67', 'test-password'); });
+});
+
+test('portal distinguishes a browser challenge, a permission refusal and sign-in throttling', async () => {
+  for (const status of [200, 403, 503]) {
+    await mockFetch(async () => new Response('<html>private upstream details</html>', {
+      status, headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
+    }), async () => assert.rejects(loginPortal('seller@example.test', 'test-password'), {
+      name: 'PortalConnectionError', code: 'portal_browser_verification',
+    }));
+  }
+  await mockFetch(async () => new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/html' } }), async () =>
+    assert.rejects(loginPortal('seller@example.test', 'test-password'), { code: 'portal_access_denied' }));
+  await mockFetch(async () => json({}, 429), async () =>
+    assert.rejects(loginPortal('seller@example.test', 'test-password'), { code: 'portal_rate_limited' }));
+});
+
+test('only a rejected password grant gets a credential error', async () => {
+  await mockFetch(async () => json({ error: 'invalid_grant' }, 400), async () => {
+    await assert.rejects(loginPortal('seller@example.test', 'test-password'), { code: 'portal_credentials_rejected' });
+    await assert.rejects(refreshPortal(tokens), { code: 'portal_session_rejected' });
+  });
+  for (const response of [json({ error: 'invalid_client' }, 401), json({ error: 'invalid_request' }, 400), json({ expires_in: 30 })]) {
+    await mockFetch(async () => response, async () => assert.rejects(loginPortal('seller@example.test', 'test-password'),
+      (error: unknown) => error instanceof Error && !(error instanceof PortalAuthError) && !(error instanceof PortalConnectionError)));
+  }
 });
 
 test('new supply availability chooses the earliest slot inside inclusive Tashkent dates', async () => {

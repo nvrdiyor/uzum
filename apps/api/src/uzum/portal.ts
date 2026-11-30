@@ -25,9 +25,25 @@ export interface PortalSlot {
 export class PortalAuthError extends Error {
   readonly uncertain = false;
 
-  constructor(message = 'Uzum kabinetiga qayta ulaning — kirish ruxsati tugagan yoki login-parol noto‘g‘ri') {
+  constructor(
+    message = 'Uzum seller seansini tasdiqlamadi. Kabinetga qayta ulaning',
+    readonly code: 'portal_session_rejected' | 'portal_credentials_rejected' = 'portal_session_rejected',
+  ) {
     super(message);
     this.name = 'PortalAuthError';
+  }
+}
+
+const CONNECTION_ERRORS = {
+  portal_browser_verification: 'Uzum SavdoIQ serveridan kirish uchun brauzer tasdig‘ini talab qildi.',
+  portal_access_denied: 'Uzum SavdoIQ serveridan yuborilgan so‘rovga ruxsat bermadi.',
+  portal_rate_limited: 'Uzum kirish urinishlarini vaqtincha chekladi. Keyinroq qayta urining.',
+};
+
+export class PortalConnectionError extends Error {
+  constructor(readonly code: keyof typeof CONNECTION_ERRORS) {
+    super(CONNECTION_ERRORS[code]);
+    this.name = 'PortalConnectionError';
   }
 }
 
@@ -89,7 +105,20 @@ async function portalRequest(
     if (write) throw new PortalWriteError('Uzum ta’minlashni yaratganini tasdiqlab bo‘lmadi. Kabinetdan tekshiring', true);
     throw new Error('Uzum kabinetiga ulanib bo‘lmadi. Keyinroq qayta tekshiriladi');
   }
-  if (response.status === 401 || response.status === 403 || (form && response.status === 400)) throw new PortalAuthError();
+  // Cloudflare tekshiruv sahifasi OAuth javobidan oldin keladi.
+  if (response.headers.get('cf-mitigated') === 'challenge') throw new PortalConnectionError('portal_browser_verification');
+  if (response.status === 403) throw new PortalConnectionError('portal_access_denied');
+  if (form && response.status === 429) throw new PortalConnectionError('portal_rate_limited');
+  if (form && (response.status === 400 || response.status === 401)) {
+    const data: unknown = await response.json().catch(() => null);
+    if (data && typeof data === 'object' && 'error' in data && data.error === 'invalid_grant') {
+      if (form.get('grant_type') === 'password')
+        throw new PortalAuthError('Uzum login yoki parolni qabul qilmadi.', 'portal_credentials_rejected');
+      throw new PortalAuthError();
+    }
+    throw new Error('Uzum seans ochish so‘rovini bajarmadi');
+  }
+  if (response.status === 401) throw new PortalAuthError();
   if (!response.ok) {
     if (write) throw new PortalWriteError('Uzum ta’minlash yaratish so‘rovini bajarolmadi', response.status >= 500);
     throw new Error('Uzum kabineti so‘rovni bajarolmadi. Keyinroq qayta tekshiriladi');
@@ -112,13 +141,13 @@ function parseTokens(value: unknown, previousRefresh?: string): PortalTokens {
     typeof accessToken !== 'string' || !accessToken.trim() || /[\r\n]/.test(accessToken) ||
     typeof refreshToken !== 'string' || !refreshToken.trim() ||
     !Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(new Date(expires).getTime())
-  ) throw new PortalAuthError();
+  ) throw new Error('Uzum seans ma’lumotlarini to‘liq qaytarmadi');
   return { accessToken, refreshToken, expiresAt: new Date(expires).toISOString() };
 }
 
 export async function loginPortal(login: string, password: string): Promise<PortalTokens> {
   const username = login.includes('@') ? login.trim() : login.replace(/\D/g, '');
-  if (!username || !password) throw new PortalAuthError();
+  if (!username || !password) throw new PortalAuthError('Uzum kabineti uchun email yoki telefon va parolni kiriting.', 'portal_credentials_rejected');
   const form = new URLSearchParams({ grant_type: 'password', username, password, referer: '' });
   return parseTokens(await portalRequest('/oauth/token', { form }));
 }

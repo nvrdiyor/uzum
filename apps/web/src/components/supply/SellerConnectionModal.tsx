@@ -1,9 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Modal, toast } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useT } from '@/i18n';
 import { SUPPLY_API, type SellerConnection } from './types';
+import { ManualSupplyLinks } from './ManualSupplyLinks';
 import './texts';
 
 export function SellerConnectionModal({
@@ -37,7 +38,12 @@ export function SellerConnectionModal({
       toast.success(t('connectionSaved'));
       onClose();
     },
+    onError: () => { void qc.invalidateQueries({ queryKey: ['supply-plans'] }); },
   });
+  const errorCode = connect.error instanceof ApiError ? connect.error.code : '';
+  const accessBlocked = errorCode === 'portal_browser_verification' || errorCode === 'portal_access_denied';
+  const errorText = ['portal_credentials_rejected', 'portal_session_rejected', 'portal_rate_limited'].includes(errorCode)
+    ? t(errorCode) : connect.error instanceof Error ? connect.error.message : t('status.failed');
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -50,16 +56,21 @@ export function SellerConnectionModal({
       open
       onClose={() => { if (!connect.isPending) onClose(); }}
       title={`${t('connect')} · ${connection.label}`}
-      description={t('connectionHelp')}
+      description={accessBlocked ? undefined : t('connectionHelp')}
       closeOnBackdrop={!connect.isPending}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={connect.isPending}>{t('cancel')}</Button>
-          <Button type="submit" form={formId} loading={connect.isPending}>{t('connect')}</Button>
+          <Button variant="ghost" onClick={onClose} disabled={connect.isPending}>{t(accessBlocked ? 'close' : 'cancel')}</Button>
+          {!accessBlocked && <Button type="submit" form={formId} loading={connect.isPending}>{t('connect')}</Button>}
         </div>
       }
     >
-      <form id={formId} onSubmit={submit} className="space-y-4">
+      {accessBlocked ? (
+        <div className="space-y-4">
+          <p role="alert" className="text-sm text-warn-ink">{t(errorCode)}</p>
+          <ManualSupplyLinks storeIds={connection.storeIds} />
+        </div>
+      ) : <form id={formId} onSubmit={submit} className="space-y-4">
         <div>
           <label htmlFor={loginId} className="label">{t('login')}</label>
           <Input
@@ -88,10 +99,10 @@ export function SellerConnectionModal({
         </div>
         {connect.isError ? (
           <p role="alert" className="text-sm text-danger">
-            {connect.error instanceof Error ? connect.error.message : t('status.failed')}
+            {errorText}
           </p>
         ) : null}
-      </form>
+      </form>}
     </Modal>
   );
 }

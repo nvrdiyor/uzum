@@ -16,6 +16,7 @@ import { AppError } from '../lib/errors.js';
 import { decryptSecret, encryptSecret } from '../lib/crypto.js';
 import {
   PortalAuthError,
+  PortalConnectionError,
   PortalWriteError,
   createPortalSupply,
   findPortalSlot,
@@ -153,7 +154,16 @@ export async function connectSupplyPortal(
     });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    if (error instanceof PortalAuthError) throw AppError.badRequest('Seller kabinetiga kirish bajarilmadi. Login va parolni tekshiring');
+    if (error instanceof PortalConnectionError) {
+      console.warn('[supply] seller connection:', error.code);
+      if (error.code === 'portal_rate_limited') throw new AppError(429, error.code, error.message);
+      await prisma.uzumAccount.updateMany({
+        where: { id: account.id, companyId, portalLeaseId: lease, portalTokensEnc: null },
+        data: { portalLastError: error.message },
+      });
+      throw new AppError(503, error.code, error.message);
+    }
+    if (error instanceof PortalAuthError) throw new AppError(400, error.code, error.message);
     throw new AppError(502, 'portal_unavailable', 'Seller kabineti bilan bog‘lanib bo‘lmadi. Keyinroq qayta urining');
   } finally {
     await releaseAccount(account.id, lease);
@@ -285,7 +295,13 @@ async function processSupplyPlan(id: string, provider: SupplyPlanProvider, now: 
   } catch (error) {
     if (!plan) throw error;
     const fence = { id, leaseId: lease, status: { in: ['checking', 'creating'] } };
-    if (error instanceof PortalAuthError) {
+    if (error instanceof PortalConnectionError && error.code !== 'portal_rate_limited') {
+      const changed = await prisma.supplyPlan.updateMany({
+        where: fence,
+        data: { status: 'paused', lastError: error.message, nextCheckAt: null, slotAt: null, leaseId: null, leaseUntil: null },
+      });
+      if (changed.count === 1) await notifyPlan(plan, 'Avtomatik band qilish to‘xtatildi', error.message, true);
+    } else if (error instanceof PortalAuthError) {
       await prisma.uzumAccount.updateMany({
         where: { id: plan.uzumAccountId, portalLeaseId: lease },
         data: { portalLastError: RECONNECT },
