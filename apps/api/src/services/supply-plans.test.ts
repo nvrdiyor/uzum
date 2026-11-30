@@ -88,11 +88,11 @@ test('automatic supply uses the normal authenticated API and survives retries', 
       assert.equal(viewAllowsPage('warehouse', '/shipments/auto'), false);
       assert.equal(viewAllowsApi('warehouse', 'GET', '/warehouse/shipments/automation'), false);
       await prisma.membership.update({ where: { id: membership.id }, data: { role: 'manager' } });
-      await request('/connect', 'POST', { accountId: account.id, login: 'seller', password: 'test-password' }, 403);
+      await request('/connect', 'POST', { accountId: account.id, login: 'seller@example.test', password: 'test-password' }, 403);
       await prisma.membership.update({ where: { id: membership.id }, data: { role: 'owner' } });
     });
     await suite.test('connection persists encrypted tokens and exposes no credentials', async () => {
-      await request('/connect', 'POST', { accountId: account.id, login: 'seller', password: 'test-password' });
+      await request('/connect', 'POST', { accountId: account.id, login: 'seller@example.test', password: 'test-password' });
       const stored = await prisma.uzumAccount.findUniqueOrThrow({ where: { id: account.id } });
       assert.ok(stored.portalTokensEnc?.startsWith('v1.'));
       assert.equal(stored.portalTokensEnc?.includes('test-access'), false);
