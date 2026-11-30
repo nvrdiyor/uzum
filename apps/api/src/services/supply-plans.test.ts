@@ -18,21 +18,26 @@ test('automatic supply uses the normal authenticated API and survives retries', 
   process.env.SYNC_IN_PROCESS = 'false';
 
   const originalFetch = globalThis.fetch;
-  let mode: 'success' | 'timeout' | 'no_slot' | 'rejected' | 'auth_expired' = 'success';
+  let mode: 'success' | 'timeout' | 'no_slot' | 'rejected' | 'auth_expired' | 'login_challenge' | 'shop_forbidden' | 'create_challenge' = 'success';
   let creates = 0;
   const slotTime = Date.now() + 86_400_000;
   const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+  const challenge = () => new Response('<title>Just a moment...</title>', {
+    status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' },
+  });
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (!url.startsWith('https://api-seller.uzum.uz/api/')) return originalFetch(input, init);
     if (url.endsWith('/oauth/token')) {
+      if (mode === 'login_challenge') return challenge();
       return response({ access_token: 'test-access', refresh_token: 'test-refresh', expires_in: 3600 });
     }
-    if (url.endsWith('/seller/shop/')) return response([{ id: 130436 }]);
+    if (url.endsWith('/seller/shop/')) return mode === 'shop_forbidden' ? response({}, 403) : response([{ id: 130436 }]);
     if (url.endsWith('/invoice/sku/stocks')) return response({ payload: { stocks: [{ id: 34, poolSource: 'FULLFILMENT' }] } });
     if (url.endsWith('/invoice/time-slot')) return response({ payload: { timeSlots: mode === 'no_slot' ? [] : [{ timeFrom: slotTime }] } });
     if (url.endsWith('/invoice/create')) {
       creates += 1;
+      if (mode === 'create_challenge') return challenge();
       if (mode === 'timeout') throw new TypeError('simulated network interruption');
       if (mode === 'rejected') return response({ error: 'slot taken' }, 409);
       if (mode === 'auth_expired') return response({ error: 'authentication expired' }, 401);
@@ -91,6 +96,18 @@ test('automatic supply uses the normal authenticated API and survives retries', 
       await request('/connect', 'POST', { accountId: account.id, login: 'seller@example.test', password: 'test-password' }, 403);
       await prisma.membership.update({ where: { id: membership.id }, data: { role: 'owner' } });
     });
+    await suite.test('a blocked sign-in reports the upstream restriction without storing credentials', async () => {
+      mode = 'login_challenge';
+      const result = await request<{ error: { code: string; message: string } }>('/connect', 'POST', {
+        accountId: account.id, login: 'seller@example.test', password: 'test-password',
+      }, 503);
+      assert.equal(result.error.code, 'portal_browser_verification');
+      assert.doesNotMatch(result.error.message, /parol|test-password|<title>/i);
+      const stored = await prisma.uzumAccount.findUniqueOrThrow({ where: { id: account.id } });
+      assert.equal(stored.portalTokensEnc, null);
+      assert.equal(stored.portalLastError, result.error.message);
+      mode = 'success';
+    });
     await suite.test('connection persists encrypted tokens and exposes no credentials', async () => {
       await request('/connect', 'POST', { accountId: account.id, login: 'seller@example.test', password: 'test-password' });
       const stored = await prisma.uzumAccount.findUniqueOrThrow({ where: { id: account.id } });
@@ -100,6 +117,18 @@ test('automatic supply uses the normal authenticated API and survives retries', 
       assert.equal(listed.connections[0].connected, true);
       assert.equal(JSON.stringify(listed).includes('test-password'), false);
       assert.equal(JSON.stringify(listed).includes('test-refresh'), false);
+    });
+    await suite.test('a forbidden shop lookup during reconnect preserves the existing connection', async () => {
+      const before = await prisma.uzumAccount.findUniqueOrThrow({ where: { id: account.id } });
+      mode = 'shop_forbidden';
+      const result = await request<{ error: { code: string } }>('/connect', 'POST', {
+        accountId: account.id, login: 'seller@example.test', password: 'test-password',
+      }, 503);
+      assert.equal(result.error.code, 'portal_access_denied');
+      const after = await prisma.uzumAccount.findUniqueOrThrow({ where: { id: account.id } });
+      assert.equal(after.portalTokensEnc, before.portalTokensEnc);
+      assert.equal(after.portalLastError, null);
+      mode = 'success';
     });
     await suite.test('repeated API submissions return one plan', async () => {
       const body = draft();
@@ -166,6 +195,21 @@ test('automatic supply uses the normal authenticated API and survives retries', 
       assert.equal((await prisma.supplyPlan.findUniqueOrThrow({ where: { id: plan.id } })).status, 'failed');
       assert.equal(creates, attempts);
       await prisma.store.update({ where: { id: store.id }, data: { status: 'active' } });
+    });
+    await suite.test('browser verification pauses booking without revoking the connection or repeating the write', async () => {
+      mode = 'create_challenge';
+      const attempts = creates;
+      const plan = await request('', 'POST', draft(), 201);
+      await runDueSupplyPlans();
+      const saved = await prisma.supplyPlan.findUniqueOrThrow({ where: { id: plan.id } });
+      assert.equal(saved.status, 'paused');
+      assert.equal(saved.nextCheckAt, null);
+      assert.equal(saved.slotAt, null);
+      assert.equal(saved.invoiceId, null);
+      assert.match(saved.lastError ?? '', /brauzer/);
+      assert.equal((await request<SupplyPlanListResponse>('')).connections[0].connected, true);
+      await runDueSupplyPlans();
+      assert.equal(creates, attempts + 1);
     });
     await suite.test('authentication rejection while creating requires reconnection', async () => {
       mode = 'auth_expired';
