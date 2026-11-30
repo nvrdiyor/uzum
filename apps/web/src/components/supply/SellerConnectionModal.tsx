@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Modal, toast } from '@/components/ui';
+import { ExternalLink } from '@/components/icons';
 import { api, ApiError } from '@/lib/api';
 import { useT } from '@/i18n';
 import { SUPPLY_API, type SellerConnection } from './types';
-import { ManualSupplyLinks } from './ManualSupplyLinks';
 import './texts';
 
 export function SellerConnectionModal({
@@ -20,6 +20,7 @@ export function SellerConnectionModal({
   const loginId = useId();
   const passwordId = useId();
   const [login, setLogin] = useState('');
+  const [retryServer, setRetryServer] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
 
   const connect = useMutation({
@@ -41,9 +42,10 @@ export function SellerConnectionModal({
     onError: () => { void qc.invalidateQueries({ queryKey: ['supply-plans'] }); },
   });
   const errorCode = connect.error instanceof ApiError ? connect.error.code : '';
-  const accessBlocked = errorCode === 'portal_browser_verification' || errorCode === 'portal_access_denied';
+  const accessIssue = errorCode === 'portal_browser_verification' || errorCode === 'portal_access_denied'
+    ? errorCode : !retryServer && connection.accessIssue;
   const errorText = ['portal_credentials_rejected', 'portal_session_rejected', 'portal_rate_limited'].includes(errorCode)
-    ? t(errorCode) : connect.error instanceof Error ? connect.error.message : t('status.failed');
+    ? t(errorCode) : connect.error?.message ?? t('status.failed');
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -56,19 +58,25 @@ export function SellerConnectionModal({
       open
       onClose={() => { if (!connect.isPending) onClose(); }}
       title={`${t('connect')} · ${connection.label}`}
-      description={accessBlocked ? undefined : t('connectionHelp')}
+      description={accessIssue ? undefined : t('connectionHelp')}
       closeOnBackdrop={!connect.isPending}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={connect.isPending}>{t(accessBlocked ? 'close' : 'cancel')}</Button>
-          {!accessBlocked && <Button type="submit" form={formId} loading={connect.isPending}>{t('connect')}</Button>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={connect.isPending}>{t(accessIssue ? 'close' : 'cancel')}</Button>
+          <a href="https://seller.uzum.uz/seller/signin" target="_blank" rel="noopener noreferrer" className={accessIssue ? 'btn-primary' : 'btn-outline'}>
+            {t('browserSignIn')}<ExternalLink className="h-4 w-4" aria-hidden />
+          </a>
+          {!accessIssue && <Button type="submit" form={formId} loading={connect.isPending}>{t('connectServer')}</Button>}
         </div>
       }
     >
-      {accessBlocked ? (
+      {accessIssue ? (
         <div className="space-y-4">
-          <p role="alert" className="text-sm text-warn-ink">{t(errorCode)}</p>
-          <ManualSupplyLinks storeIds={connection.storeIds} />
+          <p role="alert" className="text-sm text-warn-ink">{t(accessIssue)}</p>
+          <p className="text-sm text-muted">{t('browserSignInHelp')}</p>
+          <button type="button" className="focusable rounded text-sm text-brand-ink hover:underline" onClick={() => { connect.reset(); setRetryServer(true); }}>
+            {t('retryServer')}
+          </button>
         </div>
       ) : <form id={formId} onSubmit={submit} className="space-y-4">
         <div>

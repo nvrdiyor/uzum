@@ -38,6 +38,7 @@ export interface SupplyConnection {
   label: string;
   connected: boolean;
   lastError: string | null;
+  accessIssue?: 'portal_browser_verification' | 'portal_access_denied' | null;
   storeIds: string[];
 }
 

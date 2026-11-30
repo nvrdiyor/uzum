@@ -22,6 +22,7 @@ import {
   findPortalSlot,
   getPortalShopIds,
   loginPortal,
+  portalAccessIssue,
   refreshPortal,
   type PortalTokens,
 } from '../uzum/portal.js';
@@ -99,6 +100,7 @@ export async function listSupplyPlans(companyId: string, role: string): Promise<
       label: account.label,
       connected: Boolean(account.portalTokensEnc) && !account.portalLastError,
       lastError: account.portalLastError,
+      accessIssue: portalAccessIssue(account.portalLastError),
       storeIds: account.stores.map(store => store.id),
     })),
     canEdit: role === 'owner' || role === 'manager',
