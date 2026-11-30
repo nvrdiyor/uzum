@@ -261,6 +261,8 @@ export function viewAllowsPage(view: MemberView | null | undefined, pathname: st
   const tpl = viewTemplate(view);
   if (!tpl) return true;
   const path = normalizePath(pathname);
+  // Avtomatik ta'minlashda Uzum'ga yuboriladigan tannarx ham boshqariladi.
+  if ((path === '/shipments/auto' || path.startsWith('/shipments/auto/')) && !tpl.money) return false;
   const pages = [...VIEW_ALWAYS_PAGES, ...tpl.pages];
   return pages.some((p) => path === p || path.startsWith(`${p}/`));
 }
@@ -346,6 +348,7 @@ export const VIEW_API_RULES: readonly ApiRule[] = [
   ['GET', '/export/warehouse', 'stocks', true],
   ['*', '/planner/*', 'planner'],
   ['GET', '/export/planner', 'planner', true],
+  ['*', '/warehouse/shipments/automation/*', 'shipments', true],
   ['*', '/warehouse/shipments/*', 'shipments'],
   ['*', '/warehouse/losses/*', 'losses'],
   ['GET', '/export/losses', 'losses'],

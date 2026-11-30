@@ -57,6 +57,7 @@ const Illiquid = lazyPage(() => import('@/pages/Illiquid'), '/illiquid');
 const Stocks = lazyPage(() => import('@/pages/StocksHub'), '/stocks');
 const WarehousePage = lazyPage(() => import('@/pages/Warehouse'), '/warehouse');
 const Shipments = lazyPage(() => import('@/pages/Shipments'), '/shipments');
+const SupplyPlans = lazyPage(() => import('@/pages/SupplyPlans'), '/shipments/auto');
 const Losses = lazyPage(() => import('@/pages/Losses'), '/losses');
 const Returns = lazyPage(() => import('@/pages/Returns'), '/returns');
 const Storage = lazyPage(() => import('@/pages/Storage'), '/storage');
@@ -213,6 +214,7 @@ export default function App() {
               <Route path="/stocks" element={<Stocks />} />
               <Route path="/warehouse" element={<WarehousePage />} />
               <Route path="/shipments" element={<Shipments />} />
+              <Route path="/shipments/auto" element={<SupplyPlans />} />
               <Route path="/losses" element={<Losses />} />
               <Route path="/returns" element={<Returns />} />
               <Route path="/storage" element={<Storage />} />

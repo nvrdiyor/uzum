@@ -113,6 +113,7 @@ model Company {
   invites          Invite[]
   competitorPrices CompetitorPrice[]
   debts            Debt[]
+  supplyPlans      SupplyPlan[]
 }
 
 model Membership {
@@ -161,10 +162,17 @@ model UzumAccount {
   syncIntervalM Int       @default(30)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  /// Parol saqlanmaydi, faqat AES-GCM bilan shifrlangan seller sessiyasi.
+  portalTokensEnc  String?
+  portalExpiresAt  DateTime?
+  portalLastError  String?
+  portalLeaseId    String?
+  portalLeaseUntil DateTime?
 
   company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   stores   Store[]
   syncJobs SyncJob[]
+  supplyPlans SupplyPlan[]
 
   @@index([companyId])
 }
@@ -192,6 +200,7 @@ model Store {
   expenses    Expense[]
   shipments   Shipment[]
   payouts     PayoutRecord[]
+  supplyPlans SupplyPlan[]
 
   @@unique([companyId, uzumShopId])
   @@index([companyId])
@@ -612,6 +621,41 @@ model ShipmentItem {
   sku      Sku      @relation(fields: [skuId], references: [id], onDelete: Cascade)
 
   @@index([shipmentId])
+}
+
+/// Bir martalik avtomatik ta'minlash. Pozitsiyalar JSON matnda o'zgarmas nusxa sifatida saqlanadi.
+/// Tashqi yozuvning javobi noma'lum bo'lsa uncertain: tekshirmasdan qayta yaratish mumkin emas.
+model SupplyPlan {
+  id              String   @id @default(cuid())
+  companyId       String
+  storeId         String
+  uzumAccountId   String
+  createdById     String?
+  clientRequestId String
+  from            String
+  to              String
+  items           String
+  status          String   @default("waiting")
+  nextCheckAt     DateTime?
+  lastCheckedAt   DateTime?
+  lastError       String?
+  failureStreak   Int      @default(0)
+  leaseId         String?
+  leaseUntil      DateTime?
+  invoiceId       String?
+  invoiceCode     String?
+  slotAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  uzumAccount UzumAccount @relation(fields: [uzumAccountId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextCheckAt])
+  @@unique([companyId, clientRequestId])
+  @@index([companyId, createdAt])
+  @@index([uzumAccountId, status])
 }
 
 model LossRecord {

@@ -18,6 +18,7 @@ import { env } from '../env.js';
 import { runDueJobs, scheduleRecurring } from '../services/sync.js';
 import { runExpiryAlerts } from '../services/subscription-alerts.js';
 import { createDigestJob, describeDigestStats } from '../services/digest.js';
+import { runDueSupplyPlans } from '../services/supply-plans.js';
 
 /** Avtomatik sinxronlarni rejalashtirish oralig'i */
 const RECURRING_MS = 60_000;
@@ -39,12 +40,14 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 let recurringTimer: ReturnType<typeof setInterval> | null = null;
 let billingTimer: ReturnType<typeof setInterval> | null = null;
 let digestTimer: ReturnType<typeof setInterval> | null = null;
+let supplyTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Qayta kirishdan himoya: oldingi sikl tugamaguncha yangisi boshlanmaydi */
 let pollBusy = false;
 let recurringBusy = false;
 let billingBusy = false;
 let digestBusy = false;
+let supplyBusy = false;
 
 /** Shu jarayonda yuborib bo'lingan davrlar xotirasi shu obyektda (qayta ishga tushganda — AuditLog) */
 const digestJob = createDigestJob();
@@ -117,6 +120,20 @@ async function digestTick(): Promise<void> {
   }
 }
 
+/** Har rejaning 30 daqiqalik vaqti bazada; bu taymer faqat vaqti kelganini uyg'otadi. */
+async function supplyTick(): Promise<void> {
+  if (supplyBusy) return;
+  supplyBusy = true;
+  try {
+    const checked = await runDueSupplyPlans();
+    if (checked > 0) log(`${checked} ta avtomatik ta’minlash rejasi tekshirildi`);
+  } catch {
+    warn('avtomatik ta’minlash rejalarini tekshirib bo‘lmadi');
+  } finally {
+    supplyBusy = false;
+  }
+}
+
 /** Ishchini ishga tushiradi (takroriy chaqiruv e'tiborsiz qoldiriladi) */
 export function startWorker(): void {
   if (pollTimer) return;
@@ -126,6 +143,7 @@ export function startWorker(): void {
   recurringTimer = setInterval(() => void recurringTick(), RECURRING_MS);
   billingTimer = setInterval(() => void billingTick(), BILLING_MS);
   digestTimer = setInterval(() => void digestTick(), DIGEST_MS);
+  supplyTimer = setInterval(() => void supplyTick(), RECURRING_MS);
 
   log(
     `ishga tushdi — poll ${pollMs} ms, ` +
@@ -137,6 +155,7 @@ export function startWorker(): void {
   void recurringTick();
   void billingTick();
   void digestTick();
+  void supplyTick();
 }
 
 /** Ishchini to'xtatadi (bajarilayotgan job oxirigacha yetkaziladi) */
@@ -157,6 +176,10 @@ export function stopWorker(): void {
   if (digestTimer) {
     clearInterval(digestTimer);
     digestTimer = null;
+  }
+  if (supplyTimer) {
+    clearInterval(supplyTimer);
+    supplyTimer = null;
   }
   if (wasRunning) log('to‘xtatildi');
 }

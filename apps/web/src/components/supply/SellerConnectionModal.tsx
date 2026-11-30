@@ -1,0 +1,97 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Input, Modal, toast } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useT } from '@/i18n';
+import { SUPPLY_API, type SellerConnection } from './types';
+import './texts';
+
+export function SellerConnectionModal({
+  connection,
+  onClose,
+}: {
+  connection: SellerConnection;
+  onClose: () => void;
+}) {
+  const t = useT('supply');
+  const qc = useQueryClient();
+  const formId = useId();
+  const loginId = useId();
+  const passwordId = useId();
+  const [login, setLogin] = useState('');
+  const passwordInput = useRef<HTMLInputElement>(null);
+
+  const connect = useMutation({
+    // Parol mutation variables yoki React holatiga yozilmaydi.
+    mutationFn: async () => {
+      const password = passwordInput.current?.value ?? '';
+      if (passwordInput.current) passwordInput.current.value = '';
+      return api.post<SellerConnection>(`${SUPPLY_API}/connect`, {
+        accountId: connection.accountId,
+        login: login.trim(),
+        password,
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['supply-plans'] });
+      toast.success(t('connectionSaved'));
+      onClose();
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!login.trim() || !passwordInput.current?.value || connect.isPending) return;
+    connect.mutate();
+  };
+
+  return (
+    <Modal
+      open
+      onClose={() => { if (!connect.isPending) onClose(); }}
+      title={`${t('connect')} · ${connection.label}`}
+      description={t('connectionHelp')}
+      closeOnBackdrop={!connect.isPending}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={connect.isPending}>{t('cancel')}</Button>
+          <Button type="submit" form={formId} loading={connect.isPending}>{t('connect')}</Button>
+        </div>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-4">
+        <div>
+          <label htmlFor={loginId} className="label">{t('login')}</label>
+          <Input
+            id={loginId}
+            name="username"
+            maxLength={200}
+            autoComplete="username"
+            value={login}
+            onChange={(event) => setLogin(event.target.value)}
+            disabled={connect.isPending}
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor={passwordId} className="label">{t('password')}</label>
+          <Input
+            ref={passwordInput}
+            id={passwordId}
+            name="password"
+            maxLength={2000}
+            type="password"
+            autoComplete="current-password"
+            disabled={connect.isPending}
+            required
+          />
+        </div>
+        {connect.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {connect.error instanceof Error ? connect.error.message : t('status.failed')}
+          </p>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}
