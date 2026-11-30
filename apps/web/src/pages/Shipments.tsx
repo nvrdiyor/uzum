@@ -94,6 +94,7 @@ registerNamespace('shipments', {
     'col.value': 'Tannarx qiymati',
 
     'btn.create': 'Yetkazma yaratish',
+    'btn.auto': 'Avtomatik ta’minlash',
     'btn.next': 'Keyingi holat: {s}',
     'btn.cancel': 'Bekor qilish',
     'btn.delete': 'O‘chirish',
@@ -204,6 +205,7 @@ registerNamespace('shipments', {
     'col.value': 'Стоимость',
 
     'btn.create': 'Создать поставку',
+    'btn.auto': 'Автоматическая поставка',
     'btn.next': 'Следующий статус: {s}',
     'btn.cancel': 'Отменить',
     'btn.delete': 'Удалить',
@@ -314,6 +316,7 @@ registerNamespace('shipments', {
     'col.value': 'Cost value',
 
     'btn.create': 'Create shipment',
+    'btn.auto': 'Automatic supply',
     'btn.next': 'Next status: {s}',
     'btn.cancel': 'Cancel',
     'btn.delete': 'Delete',
@@ -609,9 +612,12 @@ export default function Shipments() {
         badge={<PreviewBadge feature="shipments" />}
         meta={<DataFreshness />}
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-            {t('btn.create')}
-          </Button>
+          <>
+            {money ? <Link to="/shipments/auto" className="btn-outline"><CalendarDays className="h-4 w-4" />{t('btn.auto')}</Link> : null}
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+              {t('btn.create')}
+            </Button>
+          </>
         }
       />
 

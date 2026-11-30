@@ -27,6 +27,7 @@ import marketingRoutes from './routes/marketing.js';
 import mxikRoutes from './routes/mxik.js';
 import payoutRoutes from './routes/payout.js';
 import warehouseRoutes from './routes/warehouse.js';
+import supplyPlanRoutes from './routes/supply-plans.js';
 import reviewsRoutes from './routes/reviews.js';
 import billingRoutes from './routes/billing.js';
 import referralRoutes from './routes/referral.js';
@@ -100,6 +101,7 @@ export function createApp() {
   api.use('/marketing', marketingRoutes);
   api.use('/payout', payoutRoutes);
   api.use('/mxik', mxikRoutes);
+  api.use('/warehouse/shipments/automation', supplyPlanRoutes);
   api.use('/warehouse', warehouseRoutes);
   api.use('/reviews', reviewsRoutes);
   api.use('/billing', billingRoutes);
