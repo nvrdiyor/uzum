@@ -117,8 +117,9 @@ function parseTokens(value: unknown, previousRefresh?: string): PortalTokens {
 }
 
 export async function loginPortal(login: string, password: string): Promise<PortalTokens> {
-  if (!login.trim() || !password) throw new PortalAuthError();
-  const form = new URLSearchParams({ grant_type: 'password', username: login.trim(), password, referer: '' });
+  const username = login.includes('@') ? login.trim() : login.replace(/\D/g, '');
+  if (!username || !password) throw new PortalAuthError();
+  const form = new URLSearchParams({ grant_type: 'password', username, password, referer: '' });
   return parseTokens(await portalRequest('/oauth/token', { form }));
 }
 

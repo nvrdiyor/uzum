@@ -56,6 +56,14 @@ test('portal shop ownership uses the authenticated internal shop list', async ()
   }, async () => assert.deepEqual(await getPortalShopIds(tokens), ['130436', '140878']));
 });
 
+test('portal login normalizes a formatted phone like the seller website', async () => {
+  await mockFetch(async (_url, init) => {
+    const body = new URLSearchParams(String(init?.body));
+    assert.equal(body.get('username'), '998901234567');
+    return json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 });
+  }, async () => { await loginPortal('+998 (90) 123-45-67', 'test-password'); });
+});
+
 test('new supply availability chooses the earliest slot inside inclusive Tashkent dates', async () => {
   let calls = 0;
   const first = Date.parse('2026-12-03T19:00:00Z');
