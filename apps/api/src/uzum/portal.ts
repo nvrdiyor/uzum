@@ -40,6 +40,12 @@ const CONNECTION_ERRORS = {
   portal_rate_limited: 'Uzum kirish urinishlarini vaqtincha chekladi. Keyinroq qayta urining.',
 };
 
+export function portalAccessIssue(lastError: string | null) {
+  if (lastError === CONNECTION_ERRORS.portal_browser_verification) return 'portal_browser_verification' as const;
+  if (lastError === CONNECTION_ERRORS.portal_access_denied) return 'portal_access_denied' as const;
+  return null;
+}
+
 export class PortalConnectionError extends Error {
   constructor(readonly code: keyof typeof CONNECTION_ERRORS) {
     super(CONNECTION_ERRORS[code]);
