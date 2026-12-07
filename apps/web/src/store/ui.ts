@@ -17,6 +17,7 @@ const STORE_KEY = 'sq-store';
 const RAIL_KEY = 'sq-rail';
 const COMPARE_KEY = 'sq-compare';
 const BASIS_KEY = 'sq-basis';
+const SNOW_KEY = 'sq-snow';
 
 /**
  * Pul sahifalarida sotuv qaysi sanaga yoziladi — server lib/period.ts
@@ -78,10 +79,23 @@ function readBasis(): DateBasis {
   }
 }
 
+function readSnow(): boolean {
+  try {
+    return localStorage.getItem(SNOW_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
 interface UiState {
   theme: 'dark' | 'light';
   toggleTheme: () => void;
   setTheme: (t: 'dark' | 'light') => void;
+
+  /** Sahifada qor yog'ish effekti yoqilganmi */
+  snow: boolean;
+  toggleSnow: () => void;
+  setSnow: (on: boolean) => void;
 
   /** Sidebar ixchamlashgan (faqat ikonkalar) */
   rail: boolean;
@@ -144,6 +158,17 @@ export const useUi = create<UiState>((set, get) => ({
     set({ theme });
   },
   toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
+
+  snow: readSnow(),
+  setSnow: (snow) => {
+    try {
+      localStorage.setItem(SNOW_KEY, snow ? '1' : '0');
+    } catch {
+      /* noop */
+    }
+    set({ snow });
+  },
+  toggleSnow: () => get().setSnow(!get().snow),
 
   rail: readRail(),
   toggleRail: () => {

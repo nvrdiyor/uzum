@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogIn, Menu, Moon, Sun, X } from '@/components/icons';
+import { LogIn, Menu, Moon, Snowflake, Sun, X } from '@/components/icons';
 import { Button, IconButton } from '@/components/ui';
 import { useLangStore, useT, type Lang } from '@/i18n';
 import { useUi } from '@/store/ui';
@@ -45,6 +45,8 @@ export function LandingHeader() {
   const tc = useT('common');
   const theme = useUi((s) => s.theme);
   const toggleTheme = useUi((s) => s.toggleTheme);
+  const snow = useUi((s) => s.snow);
+  const toggleSnow = useUi((s) => s.toggleSnow);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -94,6 +96,14 @@ export function LandingHeader() {
 
         <div className="flex items-center gap-2">
           <LangSwitch className="hidden sm:inline-flex" />
+          <IconButton
+            onClick={toggleSnow}
+            label={snow ? tc('snow.off') : tc('snow.on')}
+            aria-pressed={snow}
+            className={cn('hidden sm:inline-flex', snow && 'border-info/30 bg-info/10 text-info-ink')}
+          >
+            <Snowflake className="h-4 w-4" />
+          </IconButton>
           <IconButton
             onClick={toggleTheme}
             label={theme === 'dark' ? tc('theme.light') : tc('theme.dark')}
@@ -145,9 +155,19 @@ export function LandingHeader() {
               */}
               <div className="flex items-center justify-between gap-3 pt-2 sm:hidden">
                 <LangSwitch />
-                <IconButton onClick={toggleTheme} label={theme === 'dark' ? tc('theme.light') : tc('theme.dark')}>
-                  {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </IconButton>
+                <div className="flex items-center gap-2">
+                  <IconButton
+                    onClick={toggleSnow}
+                    label={snow ? tc('snow.off') : tc('snow.on')}
+                    aria-pressed={snow}
+                    className={cn(snow && 'border-info/30 bg-info/10 text-info-ink')}
+                  >
+                    <Snowflake className="h-4 w-4" />
+                  </IconButton>
+                  <IconButton onClick={toggleTheme} label={theme === 'dark' ? tc('theme.light') : tc('theme.dark')}>
+                    {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </IconButton>
+                </div>
               </div>
               <Link to="/login" className="block pt-1 sm:hidden">
                 <Button className="w-full" icon={<LogIn className="h-4 w-4" />}>

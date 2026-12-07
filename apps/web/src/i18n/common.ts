@@ -161,6 +161,8 @@ registerNamespace('common', {
     // Theme / til
     'theme.dark': 'Qorong‘i',
     'theme.light': 'Yorug‘',
+    'snow.on': 'Qorni yoqish',
+    'snow.off': 'Qorni o‘chirish',
     'lang.label': 'Til',
   },
   ru: {
@@ -313,6 +315,8 @@ registerNamespace('common', {
     'plan.preview': 'Режим просмотра',
     'theme.dark': 'Тёмная',
     'theme.light': 'Светлая',
+    'snow.on': 'Включить снег',
+    'snow.off': 'Выключить снег',
     'lang.label': 'Язык',
   },
   en: {
@@ -465,6 +469,8 @@ registerNamespace('common', {
     'plan.preview': 'Preview mode',
     'theme.dark': 'Dark',
     'theme.light': 'Light',
+    'snow.on': 'Enable snow',
+    'snow.off': 'Disable snow',
     'lang.label': 'Language',
   },
 });

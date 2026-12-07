@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, ChevronRight, Globe, LogOut, Menu, Moon, PartyPopper, Settings, Sun, User as UserIcon, Zap } from '@/components/icons';
+import { Bell, ChevronDown, ChevronRight, Globe, LogOut, Menu, Moon, PartyPopper, Settings, Snowflake, Sun, User as UserIcon, Zap } from '@/components/icons';
 import { useUi } from '@/store/ui';
 import { useSession } from '@/store/session';
 import { useLangStore, useT, type Lang } from '@/i18n';
@@ -180,6 +180,8 @@ export function Topbar() {
   const setMobileNav = useUi((s) => s.setMobileNav);
   const theme = useUi((s) => s.theme);
   const toggleTheme = useUi((s) => s.toggleTheme);
+  const snow = useUi((s) => s.snow);
+  const toggleSnow = useUi((s) => s.toggleSnow);
   const unread = useSession((s) => s.me?.unreadNotifications ?? 0);
   const item = findNavItem(location.pathname);
   const group = item ? NAV.find((g) => g.items.includes(item)) : undefined;
@@ -226,6 +228,20 @@ export function Topbar() {
           </span>
 
           <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
+
+          <button
+            type="button"
+            onClick={toggleSnow}
+            aria-label={snow ? t('snow.off') : t('snow.on')}
+            aria-pressed={snow}
+            title={snow ? t('snow.off') : t('snow.on')}
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-surface-2',
+              snow ? 'bg-info/10 text-info-ink' : 'text-muted hover:text-ink',
+            )}
+          >
+            <Snowflake className="h-4 w-4" />
+          </button>
 
           <button
             onClick={toggleTheme}

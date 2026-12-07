@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Toaster } from '@/components/ui';
+import { Snowfall } from '@/components/effects/Snowfall';
 import { useSession, useNeedsOnboarding } from '@/store/session';
 import { useUi } from '@/store/ui';
 import { useLangStore } from '@/i18n';
@@ -245,6 +246,7 @@ export default function App() {
           </Routes>
           </Suspense>
         </RoutedErrorBoundary>
+        <Snowfall />
         <Toaster />
       </BrowserRouter>
     </QueryClientProvider>
