@@ -37,6 +37,7 @@ import { useSession } from '@/store/session';
 import { useFormat, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { asItems, errText, type NotificationSettings } from './types';
+import { PushCard } from '@/components/push/PushCard';
 
 const BOT_URL = BOT_URL_SHARED;
 
@@ -248,6 +249,9 @@ export function NotificationsSection() {
               </Button>
             </a>
           </div>
+
+          {/* ── Telefonga push (shu qurilma) ── */}
+          <PushCard />
         </CardBody>
       </Card>
 

@@ -44,6 +44,7 @@ model User {
   sessions        Session[]
   loginCodes      LoginCode[]
   notifications   Notification[]
+  pushSubscriptions PushSubscription[]
   auditLogs       AuditLog[]
   referralBonuses ReferralBonus[] @relation("BonusReferrer")
   supportTickets  SupportTicket[]
@@ -68,6 +69,28 @@ model Session {
 }
 
 /// Botdan olinadigan bir martalik kod / havola (saytga kirish uchun)
+/// Telefon/brauzerning push obunasi (Web Push): sotuv xabari Telegram bilan
+/// birga shu qurilmalarga ham tepadan chiqadigan bildirishnoma bo'lib boradi
+/// (api services/web-push.ts). Bitta foydalanuvchida bir nechta qurilma bo'lishi mumkin.
+model PushSubscription {
+  id        String    @id @default(cuid())
+  userId    String
+  /// Push xizmati manzili (FCM, Mozilla, Apple) — qurilmaning yagona kaliti
+  endpoint  String    @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  /// Oxirgi muvaffaqiyatli yuborish
+  lastOkAt  DateTime?
+  /// Ketma-ket xatolar — ko'payib ketsa obuna o'chiriladi
+  failCount Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model LoginCode {
   id         String    @id @default(cuid())
   code       String    @unique

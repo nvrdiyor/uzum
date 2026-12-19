@@ -192,6 +192,20 @@ export const selfPurchaseSchema = z.object({
   value: z.boolean(),
 });
 
+/** POST /push/subscribe — brauzerning `PushSubscription.toJSON()` (telefon/brauzer push obunasi) */
+export const pushSubscribeSchema = z.object({
+  endpoint: z.string().url().max(1000),
+  keys: z.object({
+    p256dh: z.string().min(20).max(200),
+    auth: z.string().min(8).max(100),
+  }),
+});
+
+/** POST /push/unsubscribe */
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z.string().max(1000),
+});
+
 export const batchCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
   /** Berilmasa — Markaziy bank kursi */

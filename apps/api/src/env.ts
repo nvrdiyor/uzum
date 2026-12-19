@@ -42,6 +42,17 @@ export const env = {
 
   /** Sayt manzili (CORS + Telegram login uchun domain) */
   webUrl: process.env.WEB_URL ?? 'http://localhost:5173',
+
+  /**
+   * Web Push (telefonga tepadan chiqadigan bildirishnoma) — VAPID kalitlari.
+   * Yaratish: `npx web-push generate-vapid-keys`. Bo'lmasa push o'chiq turadi.
+   */
+  push: {
+    publicKey: (process.env.VAPID_PUBLIC_KEY ?? '').trim(),
+    privateKey: (process.env.VAPID_PRIVATE_KEY ?? '').trim(),
+    /** Push xizmatlari muammo bo'lsa bog'lanish uchun: https:// yoki mailto: */
+    subject: (process.env.VAPID_SUBJECT ?? '').trim(),
+  },
   apiUrl: process.env.API_URL ?? 'http://localhost:4000',
 
   databaseUrl: process.env.DATABASE_URL ?? 'file:./prisma/dev.db',

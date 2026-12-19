@@ -1308,6 +1308,13 @@ Buyurtma vaqti: ${when}
 Do‘kon: ${storeTitle} · №${sale.uzumOrderId}`,
       link: `/sales?order=${encodeURIComponent(sale.uzumOrderId)}`,
       buttonText: 'Buyurtmani ko‘rish',
+      // Telefon ekranida summa birinchi ko'rinsin
+      push: {
+        title: `💰 Sotildi · ${formatMoney(sale.amount, 'uz')}`,
+        body: `${sale.title}
+${skuLine(sale.skus, sale.title)}${sale.qty} dona${more} · ${storeTitle} · ${when}`,
+        tag: `sale-${sale.uzumOrderId}`,
+      },
     });
   }
 

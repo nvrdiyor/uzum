@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { resolvePlan, type MeResponse, type FeatureId, type FeatureAccess, type PlanId } from '@savdoiq/shared';
 import { api, getCompanyId, setCompanyId, setToken, getToken } from '@/lib/api';
+import { forgetPushOnServer } from '@/lib/push';
 
 interface SessionState {
   me: MeResponse | null;
@@ -49,6 +50,8 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   logout: async () => {
+    // Chiqqan akkauntning sotuv xabarlari bu qurilmaga endi kelmasin
+    await forgetPushOnServer();
     try {
       await api.post('/auth/logout');
     } catch {

@@ -11,6 +11,7 @@ import { NewsHost } from '@/components/news/NewsHost';
 import { PaletteTrigger } from '@/components/palette/PaletteTrigger';
 import { CompanySwitcher } from '@/components/team/CompanySwitcher';
 import { ViewGate } from '@/components/team/ViewGate';
+import { syncPush } from '@/lib/push';
 
 function MobileNav() {
   const open = useUi((s) => s.mobileNav);
@@ -55,6 +56,11 @@ export function AppLayout() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [location.pathname]);
+
+  // Shu qurilmada push yoqilgan bo'lsa — obuna server bilan moslanadi (lib/push.ts)
+  useEffect(() => {
+    void syncPush();
+  }, []);
 
   return (
     <div className="min-h-screen bg-bg">

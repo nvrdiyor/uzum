@@ -32,6 +32,7 @@ import reviewsRoutes from './routes/reviews.js';
 import billingRoutes from './routes/billing.js';
 import referralRoutes from './routes/referral.js';
 import notificationsRoutes from './routes/notifications.js';
+import pushRoutes from './routes/push.js';
 import exportRoutes from './routes/export.js';
 import batchesRoutes from './routes/batches.js';
 import debtsRoutes from './routes/debts.js';
@@ -107,6 +108,7 @@ export function createApp() {
   api.use('/billing', billingRoutes);
   api.use('/referral', referralRoutes);
   api.use('/notifications', notificationsRoutes);
+  api.use('/push', pushRoutes);
   api.use('/export', exportRoutes);
   api.use('/batches', batchesRoutes);
   api.use('/debts', debtsRoutes);

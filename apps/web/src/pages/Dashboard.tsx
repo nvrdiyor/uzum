@@ -47,6 +47,7 @@ import { ProfitRankList, type ProfitRankRow } from '@/components/dashboard/Profi
 import { MarginMap } from '@/components/dashboard/MarginMap';
 import { splitProductName } from '@/components/dashboard/productName';
 import { TodayTasks } from '@/components/dashboard/TodayTasks';
+import { PushPrompt } from '@/components/push/PushPrompt';
 import { TODAY_QUERY_KEY } from '@/components/dashboard/today/useToday';
 import { GoalsCard } from '@/components/dashboard/GoalsCard';
 import { GOALS_QUERY_KEY } from '@/components/dashboard/goals/useGoals';
@@ -756,6 +757,8 @@ export default function Dashboard() {
 
       {/* Bo'shliq hamma joyda bir xil: telefonda 16px, katta ekranda 20px (qatorlar orasi ham, ichi ham) */}
       <div className="space-y-4 xl:space-y-5">
+        {/* Telefonga sotuv xabari — push hali yoqilmagan qurilmada bir marta taklif */}
+        <PushPrompt />
         {/* Qoldiq bor, sotuv yo'q — nima qilish kerakligini aytamiz */}
         {!hasSales ? (
           <Card tone="info" className="p-5">

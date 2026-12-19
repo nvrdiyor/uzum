@@ -2,12 +2,14 @@
  * Bildirishnomalar xizmati.
  *
  * — ilova ichida `Notification` yozuvi yaratiladi (qo'ng'iroqcha ro'yxati uchun);
- * — foydalanuvchining Telegram chatiga xabar yuboriladi (agar o'chirilmagan bo'lsa).
+ * — foydalanuvchining Telegram chatiga xabar yuboriladi (agar o'chirilmagan bo'lsa);
+ * — buyurtma xabarlari telefon/brauzerga push bo'lib ham boradi (services/web-push.ts).
  *
  * DIQQAT: bu fayldagi eksport nomlari boshqa modullarda ishlatiladi — o'zgartirmang.
  */
 import { prisma } from '@savdoiq/db';
 import { env } from '../env.js';
+import { sendPushToUser } from './web-push.js';
 
 const TELEGRAM_API = 'https://api.telegram.org';
 /** Bot API so'rovi uchun maksimal kutish vaqti */
@@ -40,6 +42,13 @@ export interface NotifyInput {
    * yaratilmaydi. Sozlamalar sahifasidagi tugmachalar shu maydonlar.
    */
   requireFlag?: 'notifyDaily' | 'notifyOrders' | 'notifyStock';
+  /**
+   * Telefonga (ilova) va brauzerga tepadan chiqadigan push (services/web-push.ts).
+   * Berilmasa — buyurtma xabarlari (`requireFlag: 'notifyOrders'`: sotildi,
+   * bekor, qaytdi) push bo'lib ham boradi, qolganlari faqat Telegramda.
+   * `false` — yuborilmaydi; obyekt — push uchun o'z sarlavhasi/matni.
+   */
+  push?: boolean | { title?: string; body?: string; tag?: string };
 }
 
 function normalizeType(type?: string): NotifyType {
@@ -246,6 +255,18 @@ export async function notifyUser(userId: string, n: NotifyInput): Promise<void> 
       },
       select: { id: true },
     });
+
+    const push = n.push ?? n.requireFlag === 'notifyOrders';
+    if (push) {
+      const custom = typeof push === 'object' ? push : {};
+      await sendPushToUser(user.id, {
+        title: custom.title ?? n.title,
+        body: custom.body ?? n.body ?? undefined,
+        url: n.link ?? undefined,
+        tag: custom.tag ?? created.id,
+        type: normalizeType(n.type),
+      });
+    }
 
     if (!wantsTelegram) return;
 
