@@ -23,6 +23,8 @@
 import {
   EXPENSE_CATEGORIES,
   addDays,
+  countProductOrders,
+  productKey,
   businessDayStart,
   getPlan,
   parseISODate,
@@ -97,6 +99,9 @@ export function resolveReportPeriod(kind: ReportPeriod, plan: string | null | un
 // ─────────────────────────── Pozitsiyalar yig'indisi ───────────────────────────
 
 export interface KpiLine {
+  id: string;
+  skuCode: string | null;
+  sku: { productId: string } | null;
   qty: number;
   revenue: number;
   netProfit: number;
@@ -125,26 +130,28 @@ export interface LineTotals {
   /** Tovarlar bo'yicha foyda — davr xarajatlari hali ayrilmagan */
   netProfit: number;
   units: number;
-  /** Bekor qilinmagan va qaytarilmagan buyurtmalar (panel `ordersActive`) */
+  /** Bekor qilinmagan va qaytarilmagan buyurtmalar, Uzum usulida — xarid × mahsulot (panel `ordersActive`) */
   ordersActive: number;
-  /** Shulardan o'z xaridlari — o'rtacha chek maxrajiga kirmaydi (panel `ordersSelf`) */
-  ordersSelf: number;
+  /** Tirik xaridlar (cheklar) soni, o'z xaridlarisiz — o'rtacha chek maxraji (panel `checks`) */
+  checks: number;
 }
 
 /**
  * collectTotals'ning panel KPI'lari uchun kerakli qismi. Buyurtmalar
  * BUYURTMA sanasi bo'yicha olinadi (so'rov data.ts da), buyurtma soni —
- * buyurtma HOLATI bo'yicha: pozitsiyalarining hammasi qaytgan, lekin o'zi
- * hali 'processing' bo'lgan buyurtma ham sanaladi — panel ham shunday sanaydi.
+ * Uzum usulida (shared order-count.ts): xariddagi har bir tirik mahsulot
+ * alohida buyurtma — panel va Sotuv tahlili ham shunday sanaydi.
  */
 export function sumLineTotals(orders: KpiOrder[]): LineTotals {
-  const t: LineTotals = { revenue: 0, netProfit: 0, units: 0, ordersActive: 0, ordersSelf: 0 };
+  const t: LineTotals = { revenue: 0, netProfit: 0, units: 0, ordersActive: 0, checks: 0 };
   for (const o of orders) {
-    if (o.status !== 'canceled' && o.status !== 'returned') {
-      t.ordersActive += 1;
-      if (o.selfPurchase) t.ordersSelf += 1;
-    }
+    const live = countProductOrders(
+      o.items.map((it) => ({ key: productKey(it), live: isLiveLine(it), returned: false })),
+      o.status,
+    ).live;
+    t.ordersActive += live;
     if (o.selfPurchase) continue;
+    if (live > 0) t.checks += 1;
     for (const it of o.items) {
       if (!isLiveLine(it)) continue;
       t.units += it.qty;
@@ -189,13 +196,13 @@ export interface DashboardKpis {
   netProfit: number;
 }
 
-/** GET /dashboard: `metric()` (shared `round`), `safeDiv(revenue, ordersActive)`, `cur.netProfit − costs.total` */
+/** GET /dashboard: `metric()` (shared `round`), `safeDiv(revenue, checks)`, `cur.netProfit − costs.total` */
 export function dashboardKpis(t: LineTotals, costsTotal: number): DashboardKpis {
   return {
     revenue: round(t.revenue),
     orders: t.ordersActive,
     units: round(t.units),
-    avgCheck: round(safeDiv(t.revenue, t.ordersActive - t.ordersSelf)),
+    avgCheck: round(safeDiv(t.revenue, t.checks)),
     netProfit: round(t.netProfit - costsTotal),
   };
 }

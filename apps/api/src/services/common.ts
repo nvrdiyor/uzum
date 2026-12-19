@@ -11,6 +11,7 @@ import {
   businessDayStart,
   matchesSkuQuery,
   parseSkuQuery,
+  productKey,
   skuPlanSettings,
   toBusinessDate,
   type ExpenseCategory,
@@ -511,6 +512,9 @@ export async function getStoreDailySeries(
       qty: true,
       status: true,
       orderId: true,
+      id: true,
+      skuCode: true,
+      sku: { select: { productId: true } },
       returnedAt: true,
       order: { select: { storeId: true, selfPurchase: true } },
     },
@@ -534,7 +538,7 @@ export async function getStoreDailySeries(
     }
     const slot = `${storeId}|${i}`;
     const set = ordersPerDay.get(slot) ?? new Set<string>();
-    set.add(it.orderId);
+    set.add(`${it.orderId}|${productKey(it)}`); // Uzum usuli: xarid × mahsulot (shared order-count.ts)
     ordersPerDay.set(slot, set);
   }
   for (const [slot, set] of ordersPerDay) {
@@ -569,6 +573,9 @@ export async function getDailySeries(
       qty: true,
       status: true,
       orderId: true,
+      id: true,
+      skuCode: true,
+      sku: { select: { productId: true } },
       returnedAt: true,
       order: { select: { selfPurchase: true } },
     },
@@ -593,7 +600,7 @@ export async function getDailySeries(
       }
       // Buyurtma — tirik pozitsiyasi bo'lsagina sanaladi (bekor va qaytarilgani kirmaydi)
       const set = ordersPerDay.get(key) ?? new Set<string>();
-      set.add(it.orderId);
+      set.add(`${it.orderId}|${productKey(it)}`); // Uzum usuli: xarid × mahsulot (shared order-count.ts)
       ordersPerDay.set(key, set);
     }
   }

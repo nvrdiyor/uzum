@@ -26,7 +26,7 @@
  */
 import { prisma } from '@savdoiq/db';
 import type { Prisma } from '@savdoiq/db';
-import { toBusinessDate, type Period } from '@savdoiq/shared';
+import { productKey, toBusinessDate, type Period } from '@savdoiq/shared';
 import type { DateBasis } from '../lib/period.js';
 import { getDailySeries, seriesWindow } from './common.js';
 
@@ -107,6 +107,9 @@ export async function getDailySeriesByBasis(storeIds: string[], period: Period, 
       qty: true,
       status: true,
       orderId: true,
+      id: true,
+      skuCode: true,
+      sku: { select: { productId: true } },
       returnedAt: true,
       order: { select: { deliveredAt: true, selfPurchase: true } },
     },
@@ -129,7 +132,7 @@ export async function getDailySeriesByBasis(storeIds: string[], period: Period, 
         row.units += it.qty;
       }
       const set = ordersPerDay.get(key) ?? new Set<string>();
-      set.add(it.orderId);
+      set.add(`${it.orderId}|${productKey(it)}`); // Uzum usuli: xarid × mahsulot (shared order-count.ts)
       ordersPerDay.set(key, set);
     }
   }

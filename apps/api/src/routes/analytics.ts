@@ -20,6 +20,8 @@ import {
   formatCompact,
   formatNumber,
   isMissingInOrder,
+  countProductOrders,
+  productKey,
   parseISODate,
   pct,
   round,
@@ -115,10 +117,16 @@ export interface PeriodTotals {
   handedUnits: number;
   /** Davrdagi barcha buyurtmalar */
   ordersTotal: number;
-  /** Bekor qilinmagan va qaytarilmagan buyurtmalar (o'z xaridlari ham shu yerda) */
+  /**
+   * Bekor qilinmagan va qaytarilmagan buyurtmalar — Uzum usulida (shared
+   * order-count.ts): xariddagi har bir mahsulot alohida. O'z xaridlari ham shu yerda.
+   * `ordersTotal`, `ordersDelivered`, `ordersCanceled`, `ordersReturned` ham shu birlikda.
+   */
   ordersActive: number;
-  /** Shulardan o'z xaridlari (services/self-purchase.ts) — o'rtacha chekning maxrajiga kirmaydi */
+  /** Shulardan o'z xaridlari (services/self-purchase.ts) */
   ordersSelf: number;
+  /** Tirik XARIDLAR (cheklar) soni, o'z xaridlarisiz — o'rtacha chekning maxraji */
+  checks: number;
   ordersDelivered: number;
   ordersCanceled: number;
   ordersReturned: number;
@@ -140,6 +148,7 @@ const emptyTotals = (): PeriodTotals => ({
   ordersTotal: 0,
   ordersActive: 0,
   ordersSelf: 0,
+  checks: 0,
   ordersDelivered: 0,
   ordersCanceled: 0,
   ordersReturned: 0,
@@ -167,7 +176,10 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
       selfPurchase: true,
       items: {
         select: {
+          id: true,
           skuId: true,
+          skuCode: true,
+          sku: { select: { productId: true } },
           qty: true,
           revenue: true,
           payout: true,
@@ -186,21 +198,35 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
   });
 
   for (const o of orders) {
-    t.ordersTotal += 1;
-    if (o.status === 'canceled') t.ordersCanceled += 1;
-    else if (o.status === 'returned') t.ordersReturned += 1;
-    else {
-      t.ordersActive += 1;
-      /*
-       * Sotib olingan = xaridor QABUL QILGAN (kabinetdagi "Qabul sanasi").
-       * Uzumning 'delivered' (TO_WITHDRAW) holati esa pul chiqarilganini
-       * bildiradi va qabuldan ~10 kun keyin qo'yiladi — u bilan sanalsa
-       * joriy oyning qabul qilingan buyurtmalari sotib olish darajasidan
-       * tushib qolardi, bekor/qaytganlari esa darhol kirardi.
-       */
-      if (o.deliveredAt) t.ordersDelivered += 1;
-      if (o.selfPurchase) t.ordersSelf += 1;
-    }
+    /*
+     * Buyurtmalar Uzum usulida (shared order-count.ts): xariddagi har bir
+     * mahsulot alohida — Sotuv tahlili bilan bir xil qoida, bir xil son.
+     * Mahsulot tirik — kamida bitta pozitsiyasi bekor qilinmagan va
+     * qaytarilmagan. "Uzum yo'qotgan" pozitsiya qaytarish emas (pastdagi
+     * splitLine qoidasi) — bekor qilinganlar qatorida.
+     */
+    const counts = countProductOrders(
+      o.items.map((it) => ({
+        key: productKey(it),
+        live: !(it.status === 'returned' || it.status === 'canceled' || it.returnedAt),
+        returned: !isMissingInOrder(it.returnCause) && (it.status === 'returned' || Boolean(it.returnedAt)),
+      })),
+      o.status,
+    );
+    t.ordersTotal += counts.total;
+    t.ordersCanceled += counts.canceled;
+    t.ordersReturned += counts.returned;
+    t.ordersActive += counts.live;
+    /*
+     * Sotib olingan = xaridor QABUL QILGAN (kabinetdagi "Qabul sanasi").
+     * Uzumning 'delivered' (TO_WITHDRAW) holati esa pul chiqarilganini
+     * bildiradi va qabuldan ~10 kun keyin qo'yiladi — u bilan sanalsa
+     * joriy oyning qabul qilingan buyurtmalari sotib olish darajasidan
+     * tushib qolardi, bekor/qaytganlari esa darhol kirardi.
+     */
+    if (o.deliveredAt) t.ordersDelivered += counts.live;
+    if (o.selfPurchase) t.ordersSelf += counts.live;
+    else if (counts.live > 0) t.checks += 1;
 
     /*
      * O'z xaridi (services/self-purchase.ts) — buyurtma yuqorida sanaldi,
@@ -210,7 +236,7 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
     if (o.selfPurchase) {
       // Pastdagi umumiy qoida kabi: do'kon kesimida buyurtma holatidan qat'i nazar sanaladi
       const self = t.byStore.get(o.storeId) ?? { revenue: 0, orders: 0 };
-      self.orders += 1;
+      self.orders += counts.total;
       t.byStore.set(o.storeId, self);
       continue;
     }
@@ -272,7 +298,7 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
 
     const store = t.byStore.get(o.storeId) ?? { revenue: 0, orders: 0 };
     store.revenue += orderRevenue;
-    store.orders += 1;
+    store.orders += counts.total;
     t.byStore.set(o.storeId, store);
   }
 
@@ -724,9 +750,9 @@ router.get(
     // ROI maxraji — tovarga sarflangan pul: tannarx va bir donaga qo'shimcha xarajat
     const curRoi = pct(curNet, investedIn(cur.cogs, cur.otherCost));
     const prevRoi = pct(prevNet, investedIn(prev.cogs, prev.otherCost));
-    // O'z xaridlari tushumga kirmaydi — maxrajga ham kirmasin, aks holda chek pasayib ko'rinadi
-    const curAvgCheck = safeDiv(cur.revenue, cur.ordersActive - cur.ordersSelf);
-    const prevAvgCheck = safeDiv(prev.revenue, prev.ordersActive - prev.ordersSelf);
+    // Chek — xarid bo'yicha (bitta chekda bir nechta mahsulot), o'z xaridlarisiz: ular tushumga ham kirmaydi
+    const curAvgCheck = safeDiv(cur.revenue, cur.checks);
+    const prevAvgCheck = safeDiv(prev.revenue, prev.checks);
     // Sotib olish darajasi: qabul qilingan / (qabul qilingan + qaytarilgan + bekor qilingan); yo'ldagilar kirmaydi
     const curBuyoutBase = cur.ordersDelivered + cur.ordersReturned + cur.ordersCanceled;
     const prevBuyoutBase = prev.ordersDelivered + prev.ordersReturned + prev.ordersCanceled;
@@ -943,6 +969,9 @@ async function lightTotals(
   const items = await prisma.orderItem.findMany({
     where: { orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } } },
     select: {
+      id: true,
+      skuCode: true,
+      sku: { select: { productId: true } },
       revenue: true,
       netProfit: true,
       status: true,
@@ -953,6 +982,7 @@ async function lightTotals(
   });
   let revenue = 0;
   let netProfit = 0;
+  // Buyurtma — Uzum usulida: xarid × mahsulot (shared order-count.ts)
   const orderIds = new Set<string>();
   for (const it of items) {
     const returned = it.status === 'returned' || Boolean(it.returnedAt);
@@ -962,7 +992,7 @@ async function lightTotals(
       revenue += it.revenue;
       netProfit += it.netProfit;
     }
-    orderIds.add(it.orderId);
+    orderIds.add(`${it.orderId}|${productKey(it)}`);
   }
   return { revenue, netProfit, orders: orderIds.size };
 }

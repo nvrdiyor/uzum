@@ -24,6 +24,8 @@ import {
   round,
   safeDiv,
   selfPurchaseSchema,
+  countProductOrders,
+  productKey,
   type DeliveryType,
   type HourlyPoint,
   type OrderRow,
@@ -367,7 +369,17 @@ router.get(
           orderedAt: true,
           buyerCity: true,
           selfPurchase: true,
-          items: { select: { revenue: true, netProfit: true, status: true, returnedAt: true } },
+          items: {
+            select: {
+              id: true,
+              skuCode: true,
+              sku: { select: { productId: true } },
+              revenue: true,
+              netProfit: true,
+              status: true,
+              returnedAt: true,
+            },
+          },
         },
       }),
       prisma.order.count({ where: whereBase }),
@@ -401,16 +413,15 @@ router.get(
     let ordersSelf = 0;
     let ordersCanceled = 0;
     let ordersReturned = 0;
+    let checks = 0;
 
     for (const o of aggRows) {
       let revenue = 0;
       let profit = 0;
-      let effective = false;
       for (const it of o.items) {
         if (isEffective(it)) {
           revenue += it.revenue;
           profit += it.netProfit;
-          effective = true;
         }
       }
       /*
@@ -426,43 +437,52 @@ router.get(
       periodProfit += profit;
 
       /*
-       * Buyurtma sanoqqa faqat TIRIK bo'lsa kiradi: kamida bitta pozitsiyasi
-       * bekor qilinmagan va qaytarilmagan. Butunlay bekor bo'lgan yoki
-       * qaytarilgan buyurtma hech bir kesimda sanalmaydi — aks holda "83 ta
-       * buyurtma" ichida 20 dan ortig'i hech qachon sotuv bo'lmagan bo'lardi
-       * va soatlik grafik ham, yetkazish turlari ham shuncha oshib ko'rinardi.
+       * Buyurtmalar Uzum usulida (shared order-count.ts): xariddagi har bir
+       * mahsulot alohida buyurtma. Sanoqqa faqat TIRIK mahsulot kiradi —
+       * kamida bitta pozitsiyasi bekor qilinmagan va qaytarilmagan. Butunlay
+       * bekor bo'lgan yoki qaytarilgani hech bir kesimda sanalmaydi — aks
+       * holda "83 ta buyurtma" ichida 20 dan ortig'i hech qachon sotuv
+       * bo'lmagan bo'lardi va grafiklar ham shuncha oshib ko'rinardi.
        */
-      if (!effective) {
-        const returned = o.status === 'returned' || o.items.some((it) => it.status === 'returned' || it.returnedAt);
-        if (returned) ordersReturned += 1;
-        else ordersCanceled += 1;
-        continue;
-      }
-      ordersActive += 1;
-      if (o.selfPurchase) ordersSelf += 1;
+      const counts = countProductOrders(
+        o.items.map((it) => ({
+          key: productKey(it),
+          live: isEffective(it),
+          returned: it.status === 'returned' || Boolean(it.returnedAt),
+        })),
+        o.status,
+      );
+      ordersReturned += counts.returned;
+      ordersCanceled += counts.canceled;
+      const n = counts.live;
+      if (n === 0) continue;
+      ordersActive += n;
+      // O'rtacha chek — xarid (chek) bo'yicha, o'z xaridlarisiz
+      if (o.selfPurchase) ordersSelf += n;
+      else checks += 1;
 
       const local = toLocal(o.orderedAt);
       const hourBucket = hourly[local.getUTCHours()];
       if (hourBucket) {
-        hourBucket.orders += 1;
+        hourBucket.orders += n;
         hourBucket.revenue += revenue;
       }
 
       const weekdayBucket = byWeekdayRaw[local.getUTCDay()];
       if (weekdayBucket) {
-        weekdayBucket.orders += 1;
+        weekdayBucket.orders += n;
         weekdayBucket.revenue += revenue;
       }
 
       const delivery = byDelivery.get(toDeliveryType(o.deliveryType));
       if (delivery) {
-        delivery.orders += 1;
+        delivery.orders += n;
         delivery.revenue += revenue;
       }
 
       const cityKey = o.buyerCity?.trim() || UNKNOWN_CITY;
       const city = byCityMap.get(cityKey) ?? { orders: 0, revenue: 0 };
-      city.orders += 1;
+      city.orders += n;
       city.revenue += revenue;
       byCityMap.set(cityKey, city);
     }
@@ -491,6 +511,7 @@ router.get(
       netProfit: round(periodProfit),
       ordersActive,
       ordersSelf,
+      checks,
       ordersCanceled,
       ordersReturned,
       orders,

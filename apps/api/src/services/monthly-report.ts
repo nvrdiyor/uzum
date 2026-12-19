@@ -34,6 +34,8 @@ import {
   pct,
   round,
   safeDiv,
+  countProductOrders,
+  productKey,
   toBusinessDate,
   toISODate,
   type DeliveryType,
@@ -369,8 +371,10 @@ interface OrderStats {
   success: number;
   canceled: number;
   returned: number;
-  /** bekor qilinmagan va qaytarilmagan buyurtmalar (o'rtacha chek uchun) */
+  /** bekor qilinmagan va qaytarilmagan buyurtmalar */
   active: number;
+  /** Tirik xaridlar (cheklar), o'z xaridlarisiz — o'rtacha chekning maxraji */
+  checks: number;
   byDelivery: Map<DeliveryType, { orders: number; success: number }>;
 }
 
@@ -396,13 +400,19 @@ async function collectOrderStats(
     canceled: 0,
     returned: 0,
     active: 0,
+    checks: 0,
     byDelivery: new Map(DELIVERY_TYPES.map((t) => [t, { orders: 0, success: 0 }])),
   };
   if (storeIds.length === 0) return stats;
 
   const rows = await prisma.order.findMany({
     where: orderDateWhere(storeIds, from, toExclusive, basis, now),
-    select: { status: true, deliveryType: true },
+    select: {
+      status: true,
+      deliveryType: true,
+      selfPurchase: true,
+      items: { select: { id: true, skuCode: true, sku: { select: { productId: true } }, status: true, returnedAt: true } },
+    },
   });
 
   /*
@@ -414,21 +424,29 @@ async function collectOrderStats(
    */
 
   for (const o of rows) {
-    stats.total += 1;
-    if (o.status === 'canceled') stats.canceled += 1;
-    else if (o.status === 'returned') stats.returned += 1;
-    else {
-      stats.active += 1;
-      stats.success += 1;
-    }
+    // Buyurtmalar Uzum usulida (shared order-count.ts): xariddagi har bir mahsulot alohida — Sotuv tahlili bilan bir xil
+    const counts = countProductOrders(
+      o.items.map((it) => ({
+        key: productKey(it),
+        live: it.status !== 'canceled' && it.status !== 'returned' && !it.returnedAt,
+        returned: it.status === 'returned' || Boolean(it.returnedAt),
+      })),
+      o.status,
+    );
+    stats.total += counts.total;
+    stats.canceled += counts.canceled;
+    stats.returned += counts.returned;
+    stats.active += counts.live;
+    stats.success += counts.live;
+    if (counts.live > 0 && !o.selfPurchase) stats.checks += 1;
 
     const type = (DELIVERY_TYPES as string[]).includes(o.deliveryType)
       ? (o.deliveryType as DeliveryType)
       : 'FBO';
     const bucket = stats.byDelivery.get(type);
     if (bucket) {
-      bucket.orders += 1;
-      if (o.status !== 'canceled' && o.status !== 'returned') bucket.success += 1;
+      bucket.orders += counts.total;
+      bucket.success += counts.live;
     }
   }
 
@@ -773,7 +791,8 @@ export async function buildMonthlyReport(input: MonthlyReportInput): Promise<Mon
     : returnsRate('returned', returnedUnits, { soldUnits: receivedUnits, orderedUnits: 0 });
   const grossMargin = pct(snap.grossProfit, snap.revenue);
   const margin = pct(snap.netProfit, snap.revenue);
-  const avgCheck = safeDiv(snap.revenue, stats.active);
+  // Chek — xarid bo'yicha, o'z xaridlarisiz (ular tushumga ham kirmaydi)
+  const avgCheck = safeDiv(snap.revenue, stats.checks);
 
   const daily: TimeSeriesPoint[] = series.map((row) => ({
     date: row.date,

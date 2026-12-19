@@ -471,7 +471,8 @@ export interface SalesAnalyticsResponse {
   /** Davrdagi jami sof foyda (filtr qo'llangan) */
   netProfit: number;
   /**
-   * BUYURTMALAR SONI — bekor qilinmagan va qaytarilmagan buyurtmalar (filtr
+   * BUYURTMALAR SONI — Uzum usulida (order-count.ts): xariddagi har bir
+   * mahsulot alohida buyurtma; bekor qilinmagan va qaytarilmaganlari (filtr
    * qo'llangan). Yangi buyurtma darhol sanaladi va xaridor olib ketgach ham
    * sanoqda qoladi; bekor bo'lsa yoki qaytarilsa — sanoqdan chiqadi.
    * Sahifadagi barcha kesimlar (soat, hafta kuni, yetkazish turi, shahar) shu sanoqda.
@@ -479,6 +480,8 @@ export interface SalesAnalyticsResponse {
   ordersActive: number;
   /** `ordersActive` ichidagi o'z xaridlari — tushum va foydaga kirmagan */
   ordersSelf: number;
+  /** Tirik XARIDLAR (cheklar) soni, o'z xaridlarisiz — o'rtacha chekning maxraji */
+  checks: number;
   /** Sanoqqa kirmagan: butunlay bekor qilingan buyurtmalar */
   ordersCanceled: number;
   /** Sanoqqa kirmagan: butunlay qaytarilgan buyurtmalar */

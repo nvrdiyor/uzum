@@ -71,7 +71,7 @@ registerNamespace('dashboard', {
     // Yo'ldagi (hali qabul qilinmagan) buyurtmalar ham shu sonda — "sotildi" deyish noto'g'ri edi
     'kpi.ordersHint': '{v} dona (yo‘ldagilar bilan)',
     'kpi.avgCheck': 'O‘rtacha chek',
-    'kpi.avgCheckHint': 'Bitta buyurtmaga o‘rtacha summa',
+    'kpi.avgCheckHint': 'Bitta xaridga (chekka) o‘rtacha summa',
 
     'payouts.balance': 'Umumiy balans',
     'payouts.balanceHint': 'Uzum kabinetidagi raqam bilan bir xil: sotuv − komissiya − xizmat to‘lovlari',
@@ -211,7 +211,7 @@ registerNamespace('dashboard', {
     'kpi.orders': 'Заказы',
     'kpi.ordersHint': '{v} шт. (включая в пути)',
     'kpi.avgCheck': 'Средний чек',
-    'kpi.avgCheckHint': 'Средняя сумма одного заказа',
+    'kpi.avgCheckHint': 'Средняя сумма одной покупки (чека)',
 
     'payouts.balance': 'Общий баланс',
     'payouts.balanceHint': 'Совпадает с кабинетом Uzum: продажи − комиссия − оплата услуг',
@@ -353,7 +353,7 @@ registerNamespace('dashboard', {
     'kpi.orders': 'Orders',
     'kpi.ordersHint': '{v} units (incl. in transit)',
     'kpi.avgCheck': 'Average check',
-    'kpi.avgCheckHint': 'Average amount per order',
+    'kpi.avgCheckHint': 'Average amount per purchase (check)',
 
     'payouts.balance': 'Total balance',
     'payouts.balanceHint': 'Matches your Uzum cabinet: sales − commission − service fees',

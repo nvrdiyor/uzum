@@ -18,6 +18,7 @@ export * from './payout-fee.js';
 export * from './return-cause.js';
 export * from './sku-plan.js';
 export * from './supply-plan.js';
+export * from './order-count.js';
 
 export const APP = {
   name: 'SavdoIQ',

@@ -116,6 +116,8 @@ export async function buildPeriodReport(companyId: string, range: ReportRange, t
         selfPurchase: true,
         items: {
           select: {
+            id: true,
+            sku: { select: { productId: true } },
             skuId: true,
             skuCode: true,
             title: true,

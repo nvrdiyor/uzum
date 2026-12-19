@@ -66,13 +66,13 @@ registerNamespace('sales', {
     'kpi.revenue': 'Tushum',
     'kpi.profit': 'Buyurtmalar foydasi',
     'kpi.avgCheck': 'O‘rtacha chek',
-    'kpi.ordersHint': 'Tanlangan davr uchun',
+    'kpi.ordersHint': 'Uzum kabi: xariddagi har bir mahsulot alohida',
     'kpi.ordersExcluded': 'Bekor qilingan {c} ta va qaytarilgan {r} ta kirmaydi',
     'kpi.ordersSelf': 'shundan o‘z xaridi {n} ta',
     'kpi.selfExcluded': 'o‘z xaridlari ({n} ta) kirmaydi',
     'kpi.revenueHint': 'Bekor va qaytarilganlarsiz, butun davr',
     'kpi.profitHint': 'Komissiya, yetkazish, tannarx va soliq ayirilgan. Omborga logistika va reklama kirmaydi',
-    'kpi.avgCheckHint': 'Tushum / faol buyurtmalar',
+    'kpi.avgCheckHint': 'Tushum / xaridlar (cheklar) soni',
     'hourly.title': 'Buyurtmalarning soatlik tahlili',
     'hourly.subtitle': 'Kun davomida faollik — reklama va narx o‘zgarishlarini rejalashtirish uchun',
     'hourly.orders': 'Buyurtmalar',
@@ -128,13 +128,13 @@ registerNamespace('sales', {
     'kpi.revenue': 'Выручка',
     'kpi.profit': 'Прибыль по заказам',
     'kpi.avgCheck': 'Средний чек',
-    'kpi.ordersHint': 'За выбранный период',
+    'kpi.ordersHint': 'Как в Uzum: каждый товар в покупке отдельно',
     'kpi.ordersExcluded': 'Без отменённых ({c}) и возвращённых ({r})',
     'kpi.ordersSelf': 'из них самовыкуп: {n}',
     'kpi.selfExcluded': 'без самовыкупов ({n})',
     'kpi.revenueHint': 'Без отменённых и возвратов, весь период',
     'kpi.profitHint': 'За вычетом комиссии, доставки, себестоимости и налога. Логистика на склад и реклама не входят',
-    'kpi.avgCheckHint': 'Выручка / активные заказы',
+    'kpi.avgCheckHint': 'Выручка / число покупок (чеков)',
     'hourly.title': 'Почасовой анализ заказов',
     'hourly.subtitle': 'Активность в течение дня — для планирования рекламы и цен',
     'hourly.orders': 'Заказы',
@@ -190,13 +190,13 @@ registerNamespace('sales', {
     'kpi.revenue': 'Revenue',
     'kpi.profit': 'Profit on orders',
     'kpi.avgCheck': 'Average check',
-    'kpi.ordersHint': 'For the selected period',
+    'kpi.ordersHint': 'Like Uzum: each product in a purchase counts',
     'kpi.ordersExcluded': 'Excludes {c} cancelled and {r} returned',
     'kpi.ordersSelf': 'incl. {n} self-purchases',
     'kpi.selfExcluded': 'excludes {n} self-purchases',
     'kpi.revenueHint': 'Excludes cancelled and returned, whole period',
     'kpi.profitHint': 'Net of commission, delivery, cost and tax. Inbound logistics and ads are not included',
-    'kpi.avgCheckHint': 'Revenue / active orders',
+    'kpi.avgCheckHint': 'Revenue / number of purchases (checks)',
     'hourly.title': 'Hourly order analysis',
     'hourly.subtitle': 'Activity through the day — plan ads and pricing around it',
     'hourly.orders': 'Orders',
@@ -365,7 +365,8 @@ export default function Sales() {
     const ordersActive = data?.ordersActive ?? 0;
     // O'z xaridlari sonda bor, tushumda yo'q — o'rtacha chek ularsiz
     const ordersSelf = data?.ordersSelf ?? 0;
-    const paidOrders = ordersActive - ordersSelf;
+    // Chek — xarid bo'yicha (bitta xaridda bir nechta mahsulot bo'lishi mumkin), o'z xaridlarisiz
+    const checks = data?.checks ?? 0;
     return {
       // Faqat tirik buyurtmalar: bekor qilingani va qaytarilgani sanoqdan chiqadi
       orders: ordersActive,
@@ -373,7 +374,7 @@ export default function Sales() {
       revenue,
       profit,
       marginPct: revenue > 0 ? (profit / revenue) * 100 : 0,
-      avgCheck: paidOrders > 0 ? revenue / paidOrders : 0,
+      avgCheck: checks > 0 ? revenue / checks : 0,
       self: ordersSelf,
     };
   }, [data]);
@@ -656,9 +657,10 @@ export default function Sales() {
                 label={t('kpi.orders')}
                 value={f.num(kpi.orders)}
                 hint={[
+                  t('kpi.ordersHint'),
                   kpi.excluded.canceled + kpi.excluded.returned > 0
                     ? t('kpi.ordersExcluded', { c: f.num(kpi.excluded.canceled), r: f.num(kpi.excluded.returned) })
-                    : t('kpi.ordersHint'),
+                    : null,
                   kpi.self > 0 ? t('kpi.ordersSelf', { n: f.num(kpi.self) }) : null,
                 ]
                   .filter(Boolean)
