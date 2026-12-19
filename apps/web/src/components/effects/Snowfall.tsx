@@ -12,12 +12,9 @@ interface Flake {
   phase: number;
   alpha: number;
   depth: number;
-  crystal: boolean;
   angle: number;
   spin: number;
 }
-
-const CRYSTAL_THRESHOLD = 0.86;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -25,10 +22,13 @@ function clamp(v: number, min: number, max: number): number {
 
 function createFlake(width: number, height: number, scatterY: boolean): Flake {
   const depth = Math.random();
-  const crystal = depth >= CRYSTAL_THRESHOLD;
-  const radius = crystal
-    ? 3.8 + Math.random() * 2.6
-    : 1.2 + depth * 2.8 + Math.random() * 0.6;
+  /*
+   * Har bir zarra — olti nurli qor parchasi (2026-12-20, egasi: "bir 2 ta qor
+   * parcha qolgani oddiy dumaloq"). Ilgari faqat eng yaqin 14% i parcha edi,
+   * qolgani dumaloq nuqta bo'lib ko'rinardi. Uzoqdagilari kichikroq va xiraroq,
+   * lekin nurlari ko'rinadigan darajada (≥ 2.6px).
+   */
+  const radius = 2.6 + depth * 3.4 + Math.random() * 0.8;
 
   return {
     x: Math.random() * width,
@@ -41,7 +41,6 @@ function createFlake(width: number, height: number, scatterY: boolean): Flake {
     phase: Math.random() * Math.PI * 2,
     alpha: 0.34 + depth * 0.56,
     depth,
-    crystal,
     angle: Math.random() * Math.PI * 2,
     spin: (Math.random() - 0.5) * 0.7,
   };
@@ -58,59 +57,31 @@ function drawCrystal(
   ctx.translate(flake.x, flake.y);
   ctx.rotate(flake.angle);
 
-  // Markazda yumshoq yorug'lik nuqtasi
+  // Markazda kichik yorug'lik nuqtasi — katta bo'lsa parcha dumaloq bo'lib ko'rinadi
   ctx.fillStyle = glowStyle;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
   ctx.fill();
 
+  // Olti nur; kattaroq parchada har nurda "V" shoxchalar
+  const branches = r >= 3.6;
   ctx.strokeStyle = strokeStyle;
-  ctx.lineWidth = Math.max(0.85, r * 0.2);
+  ctx.lineWidth = Math.max(0.75, r * 0.17);
   ctx.lineCap = 'round';
+  ctx.beginPath();
   for (let i = 0; i < 6; i += 1) {
     ctx.rotate(Math.PI / 3);
-    ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(0, -r);
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(-r * 0.22, -r * 0.78);
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(r * 0.22, -r * 0.78);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawOrb(
-  ctx: CanvasRenderingContext2D,
-  flake: Flake,
-  dark: boolean,
-) {
-  const { x, y, radius, alpha } = flake;
-  if (flake.depth > 0.48) {
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius * 1.45);
-    if (dark) {
-      grad.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(214, 236, 255, ${(alpha * 0.6).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(214, 236, 255, 0)');
-    } else {
-      grad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.98, alpha + 0.14).toFixed(3)})`);
-      grad.addColorStop(0.52, `rgba(82, 142, 218, ${(alpha * 0.78).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(82, 142, 218, 0)');
+    if (branches) {
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(-r * 0.26, -r * 0.8);
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(r * 0.26, -r * 0.8);
     }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, radius * 1.45, 0, Math.PI * 2);
-    ctx.fill();
-    return;
   }
-
-  ctx.fillStyle = dark
-    ? `rgba(235, 245, 255, ${alpha.toFixed(3)})`
-    : `rgba(86, 144, 216, ${(alpha * 0.82).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 function useReducedMotion(): boolean {
@@ -216,17 +187,13 @@ export function Snowfall() {
         if (f.x < -20) f.x = width + 18;
         else if (f.x > width + 20) f.x = -18;
 
-        if (f.crystal) {
-          const stroke = dark
-            ? `rgba(238, 248, 255, ${(f.alpha * 0.94).toFixed(3)})`
-            : `rgba(74, 134, 212, ${(f.alpha * 0.88).toFixed(3)})`;
-          const glow = dark
-            ? `rgba(255, 255, 255, ${(f.alpha * 0.78).toFixed(3)})`
-            : `rgba(255, 255, 255, ${(f.alpha * 0.95).toFixed(3)})`;
-          drawCrystal(ctx, f, stroke, glow);
-        } else {
-          drawOrb(ctx, f, dark);
-        }
+        const stroke = dark
+          ? `rgba(238, 248, 255, ${(f.alpha * 0.94).toFixed(3)})`
+          : `rgba(74, 134, 212, ${(f.alpha * 0.88).toFixed(3)})`;
+        const glow = dark
+          ? `rgba(255, 255, 255, ${(f.alpha * 0.78).toFixed(3)})`
+          : `rgba(255, 255, 255, ${(f.alpha * 0.95).toFixed(3)})`;
+        drawCrystal(ctx, f, stroke, glow);
       }
 
       rafId = window.requestAnimationFrame(frame);
