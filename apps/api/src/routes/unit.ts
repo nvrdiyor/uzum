@@ -69,6 +69,7 @@ import { getPayoutRules } from '../services/payout-schedule.js';
 import { aggregateSalesNet } from '../services/pnl.js';
 import { getRate } from '../services/rates.js';
 import { skuAgeOnSale } from '../services/storage-turnover.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -166,7 +167,8 @@ async function skuTurnover(skuId: string, currentFbo: number, now = new Date()):
       orderBy: { date: 'asc' },
     }),
     prisma.orderItem.findMany({
-      where: { skuId, orderedAt: { gte: businessDayStart(fromKey), lt: businessDayStart(todayKey) } },
+      // O'z xaridlari (services/self-purchase.ts) sotuv sur'atiga kirmaydi
+      where: realSales({ skuId, orderedAt: { gte: businessDayStart(fromKey), lt: businessDayStart(todayKey) } }),
       select: { qty: true, status: true, returnedAt: true },
     }),
   ]);
@@ -943,7 +945,8 @@ router.get(
       const agg = await prisma.orderItem.aggregate({
         where: {
           orderedAt: { gte: from, lt: to },
-          order: { storeId: { in: storeIds } },
+          // O'z xaridida narx ataylab tushirilgan — komissiya va logistika ulushini buzadi
+          order: { storeId: { in: storeIds }, selfPurchase: false },
           status: { not: 'canceled' },
         },
         _sum: { revenue: true, commission: true, logistics: true },

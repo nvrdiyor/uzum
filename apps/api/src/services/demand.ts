@@ -17,6 +17,7 @@
  */
 import { prisma } from '@savdoiq/db';
 import { addDays, toISODate } from '@savdoiq/shared';
+import { realSales } from './self-purchase.js';
 
 /** Tezlik hisoblanadigan oyna (kun) */
 export const DEMAND_WINDOW_DAYS = 30;
@@ -86,7 +87,8 @@ export async function getDemand(
 
   const [items, snaps, seedSnaps, soldBefore, stockedBefore] = await Promise.all([
     prisma.orderItem.findMany({
-      where: { orderedAt: { gte: from }, order: { storeId: { in: storeIds } }, skuId: { not: null } },
+      // O'z xaridlari (services/self-purchase.ts) xaridor talabi emas
+      where: realSales({ orderedAt: { gte: from }, order: { storeId: { in: storeIds } }, skuId: { not: null } }),
       select: { skuId: true, orderedAt: true, qty: true, revenue: true, status: true, returnedAt: true },
     }),
     prisma.stockSnapshot.findMany({
@@ -233,7 +235,7 @@ export async function getDemand(
       const hist = await prisma.orderItem.findMany({
         where: {
           skuId: { in: stale },
-          order: { storeId: { in: storeIds } },
+          order: { storeId: { in: storeIds }, selfPurchase: false },
           orderedAt: { gte: histFrom, lt: from },
           status: { notIn: ['canceled', 'returned'] },
           returnedAt: null,

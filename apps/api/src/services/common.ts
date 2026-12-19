@@ -4,6 +4,7 @@
  */
 import { prisma } from '@savdoiq/db';
 import type { Prisma } from '@savdoiq/db';
+import { realSales } from './self-purchase.js';
 import {
   STOCK_THRESHOLDS,
   addDays,
@@ -268,10 +269,11 @@ export async function aggregateSales(
   if (storeIds.length === 0) return out;
 
   const items = await prisma.orderItem.findMany({
-    where: {
+    // O'z xaridlari (services/self-purchase.ts) SKU sotuviga ham, sur'atga ham kirmaydi
+    where: realSales({
       orderedAt: { gte: from, lt: toExclusive },
       order: { storeId: { in: storeIds } },
-    },
+    }),
     select: {
       skuId: true,
       qty: true,
@@ -510,7 +512,7 @@ export async function getStoreDailySeries(
       status: true,
       orderId: true,
       returnedAt: true,
-      order: { select: { storeId: true } },
+      order: { select: { storeId: true, selfPurchase: true } },
     },
   });
 
@@ -525,8 +527,11 @@ export async function getStoreDailySeries(
       s = { revenue: keys.map(() => 0), orders: keys.map(() => 0), units: keys.map(() => 0) };
       byStore.set(storeId, s);
     }
-    s.revenue[i] += it.revenue;
-    s.units[i] += it.qty;
+    // O'z xaridi: buyurtma sanaladi, tushum va dona — yo'q
+    if (!it.order.selfPurchase) {
+      s.revenue[i] += it.revenue;
+      s.units[i] += it.qty;
+    }
     const slot = `${storeId}|${i}`;
     const set = ordersPerDay.get(slot) ?? new Set<string>();
     set.add(it.orderId);
@@ -565,6 +570,7 @@ export async function getDailySeries(
       status: true,
       orderId: true,
       returnedAt: true,
+      order: { select: { selfPurchase: true } },
     },
   });
 
@@ -578,10 +584,13 @@ export async function getDailySeries(
     if (returned) {
       row.returns += it.qty;
     } else if (it.status !== 'canceled') {
-      row.revenue += it.revenue;
-      row.profit += it.netProfit;
-      row.payout += it.payout;
-      row.units += it.qty;
+      // O'z xaridi (services/self-purchase.ts): buyurtmalar soniga kiradi, pul va donaga — yo'q
+      if (!it.order.selfPurchase) {
+        row.revenue += it.revenue;
+        row.profit += it.netProfit;
+        row.payout += it.payout;
+        row.units += it.qty;
+      }
       // Buyurtma — tirik pozitsiyasi bo'lsagina sanaladi (bekor va qaytarilgani kirmaydi)
       const set = ordersPerDay.get(key) ?? new Set<string>();
       set.add(it.orderId);

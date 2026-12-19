@@ -32,6 +32,7 @@ import {
 import type { ResolvedRange } from '../lib/period.js';
 import { aggregateSalesNet, getPeriodCosts, investedIn } from './pnl.js';
 import { splitLine } from './returns.js';
+import { realSales } from './self-purchase.js';
 
 // ─────────────────────────── Chegaralar ───────────────────────────
 
@@ -196,7 +197,8 @@ export async function buildProductProfit(
     // Davrdagi BARCHA pozitsiyalar: tirik satrlar — buyurtma sanog'i, bekor/qaytganlar — xarid foizi
     storeIds.length
       ? prisma.orderItem.findMany({
-          where: { orderedAt: { gte: range.from, lt: range.toExclusive }, order: { storeId: { in: storeIds } } },
+          // O'z xaridlari (services/self-purchase.ts) mahsulot foydasi va xarid foiziga kirmaydi
+          where: realSales({ orderedAt: { gte: range.from, lt: range.toExclusive }, order: { storeId: { in: storeIds } } }),
           select: ITEM_SELECT,
         })
       : Promise.resolve([] as Item[]),

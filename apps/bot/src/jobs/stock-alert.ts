@@ -298,7 +298,8 @@ export async function buildStockAlert(
     prisma.orderItem.findMany({
       where: {
         orderedAt: { gte: businessDayStart(ordersFromKey) },
-        order: { storeId: { in: storeIds } },
+        // O'z xaridlari sotuv sur'atiga kirmaydi (api services/common.ts getAvgDaily bilan bir xil)
+        order: { storeId: { in: storeIds }, selfPurchase: false },
         skuId: { not: null },
       },
       select: { skuId: true, qty: true, status: true, returnedAt: true, orderedAt: true },

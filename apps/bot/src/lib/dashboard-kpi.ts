@@ -106,6 +106,8 @@ export interface KpiLine {
 
 export interface KpiOrder {
   status: string;
+  /** O'z xaridi (api services/self-purchase.ts): buyurtma sanaladi, pul va dona — yo'q */
+  selfPurchase: boolean;
   items: KpiLine[];
 }
 
@@ -125,6 +127,8 @@ export interface LineTotals {
   units: number;
   /** Bekor qilinmagan va qaytarilmagan buyurtmalar (panel `ordersActive`) */
   ordersActive: number;
+  /** Shulardan o'z xaridlari — o'rtacha chek maxrajiga kirmaydi (panel `ordersSelf`) */
+  ordersSelf: number;
 }
 
 /**
@@ -134,9 +138,13 @@ export interface LineTotals {
  * hali 'processing' bo'lgan buyurtma ham sanaladi — panel ham shunday sanaydi.
  */
 export function sumLineTotals(orders: KpiOrder[]): LineTotals {
-  const t: LineTotals = { revenue: 0, netProfit: 0, units: 0, ordersActive: 0 };
+  const t: LineTotals = { revenue: 0, netProfit: 0, units: 0, ordersActive: 0, ordersSelf: 0 };
   for (const o of orders) {
-    if (o.status !== 'canceled' && o.status !== 'returned') t.ordersActive += 1;
+    if (o.status !== 'canceled' && o.status !== 'returned') {
+      t.ordersActive += 1;
+      if (o.selfPurchase) t.ordersSelf += 1;
+    }
+    if (o.selfPurchase) continue;
     for (const it of o.items) {
       if (!isLiveLine(it)) continue;
       t.units += it.qty;
@@ -187,7 +195,7 @@ export function dashboardKpis(t: LineTotals, costsTotal: number): DashboardKpis 
     revenue: round(t.revenue),
     orders: t.ordersActive,
     units: round(t.units),
-    avgCheck: round(safeDiv(t.revenue, t.ordersActive)),
+    avgCheck: round(safeDiv(t.revenue, t.ordersActive - t.ordersSelf)),
     netProfit: round(t.netProfit - costsTotal),
   };
 }

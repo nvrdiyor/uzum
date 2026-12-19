@@ -108,7 +108,7 @@ export async function getDailySeriesByBasis(storeIds: string[], period: Period, 
       status: true,
       orderId: true,
       returnedAt: true,
-      order: { select: { deliveredAt: true } },
+      order: { select: { deliveredAt: true, selfPurchase: true } },
     },
   });
 
@@ -121,10 +121,13 @@ export async function getDailySeriesByBasis(storeIds: string[], period: Period, 
     if (returned) {
       row.returns += it.qty;
     } else if (it.status !== 'canceled') {
-      row.revenue += it.revenue;
-      row.profit += it.netProfit;
-      row.payout += it.payout;
-      row.units += it.qty;
+      // O'z xaridi (services/self-purchase.ts): buyurtma sanaladi, pul va dona — yo'q
+      if (!it.order.selfPurchase) {
+        row.revenue += it.revenue;
+        row.profit += it.netProfit;
+        row.payout += it.payout;
+        row.units += it.qty;
+      }
       const set = ordersPerDay.get(key) ?? new Set<string>();
       set.add(it.orderId);
       ordersPerDay.set(key, set);

@@ -456,6 +456,12 @@ export interface OrderRow {
   payout: number;
   netProfit: number;
   margin: number;
+  /**
+   * O'z xaridi — sotuvchi o'zi sotib olgan. Buyurtmalar soniga kiradi,
+   * tushum, foyda va marjaga kirmaydi. Satrdagi raqamlar o'zgarmaydi
+   * (buyurtmaning haqiqiy hisobi), faqat jami ko'rsatkichlarga qo'shilmaydi.
+   */
+  selfPurchase: boolean;
 }
 
 export interface SalesAnalyticsResponse {
@@ -471,6 +477,8 @@ export interface SalesAnalyticsResponse {
    * Sahifadagi barcha kesimlar (soat, hafta kuni, yetkazish turi, shahar) shu sanoqda.
    */
   ordersActive: number;
+  /** `ordersActive` ichidagi o'z xaridlari — tushum va foydaga kirmagan */
+  ordersSelf: number;
   /** Sanoqqa kirmagan: butunlay bekor qilingan buyurtmalar */
   ordersCanceled: number;
   /** Sanoqqa kirmagan: butunlay qaytarilgan buyurtmalar */

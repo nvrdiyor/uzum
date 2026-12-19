@@ -95,6 +95,7 @@ import { realReason, returnsRate, splitLine } from '../services/returns.js';
 import { getStorageTurnover } from '../services/storage-turnover.js';
 // Unit-iqtisod va saqlash taxmini raqobatchilar narxi bilan umumiy (routes/competitors.ts)
 import { productUnitInput, storageEstimateBySku } from '../services/product-unit.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -164,11 +165,12 @@ async function getBuyoutBySku(
   if (storeIds.length === 0 || (skuIds && skuIds.length === 0)) return out;
 
   const items = await prisma.orderItem.findMany({
-    where: {
+    // O'z xaridlari (services/self-purchase.ts) mahsulot sotuvi, tushumi va foydasiga kirmaydi
+    where: realSales({
       orderedAt: { gte: from, lt: toExclusive },
       order: { storeId: { in: storeIds } },
       ...(skuIds ? { skuId: { in: skuIds } } : {}),
-    },
+    }),
     select: {
       skuId: true,
       qty: true,
@@ -703,11 +705,11 @@ async function salesBuckets(
   if (storeIds.length === 0) return buckets;
 
   const items = await prisma.orderItem.findMany({
-    where: {
+    where: realSales({
       orderedAt: { gte: from, lt: toExclusive },
       status: { notIn: ['canceled', 'returned'] },
       order: { storeId: { in: storeIds } },
-    },
+    }),
     select: { skuId: true, qty: true, orderedAt: true },
   });
 
@@ -1304,11 +1306,11 @@ async function getProductReturns(
   const items =
     storeIds.length && skuIds.length
       ? await prisma.orderItem.findMany({
-          where: {
+          where: realSales({
             skuId: { in: skuIds },
             orderedAt: { gte: from, lt: toExclusive },
             order: { storeId: { in: storeIds } },
-          },
+          }),
           select: {
             qty: true,
             returnedQty: true,
@@ -1482,7 +1484,7 @@ router.get(
         getStoreTitles(company.id),
         skuIds.length
           ? prisma.orderItem.findMany({
-              where: { skuId: { in: skuIds }, orderedAt: { gte: seriesFrom } },
+              where: realSales({ skuId: { in: skuIds }, orderedAt: { gte: seriesFrom } }),
               select: {
                 orderedAt: true,
                 qty: true,

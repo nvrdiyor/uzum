@@ -514,6 +514,10 @@ model Order {
   logistics    Float     @default(0)
   discount     Float     @default(0)
   itemsCount   Int       @default(0)
+  // Sotuvchi o'zi sotib olgan (o'z xaridi): buyurtmalar soniga kiradi, lekin
+  // tushum, foyda, marja va sotilgan donaga kirmaydi. Pul kalendari va qoldiqqa
+  // ta'sir qilmaydi — Uzum bu buyurtma pulini baribir to'laydi, tovar ham chiqqan.
+  selfPurchase Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

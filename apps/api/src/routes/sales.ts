@@ -23,6 +23,7 @@ import {
   pct,
   round,
   safeDiv,
+  selfPurchaseSchema,
   type DeliveryType,
   type HourlyPoint,
   type OrderRow,
@@ -32,7 +33,7 @@ import {
   type SkuQuery,
 } from '@savdoiq/shared';
 import { AppError, ah } from '../lib/errors.js';
-import { companyCtx, requireAuth, requireCompany, requireFeature } from '../lib/auth.js';
+import { companyCtx, requireAuth, requireCompany, requireFeature, requireRole } from '../lib/auth.js';
 import { resolveRange } from '../lib/period.js';
 import { getSkuCatalog, getStoreIds, skuMatches } from '../services/common.js';
 
@@ -147,6 +148,7 @@ interface DbOrder {
   uzumOrderId: string | null;
   status: string;
   deliveryType: string;
+  selfPurchase: boolean;
   orderedAt: Date;
   buyerCity: string | null;
   items: DbOrderItem[];
@@ -158,6 +160,7 @@ const ORDER_ROW_SELECT = {
   uzumOrderId: true,
   status: true,
   deliveryType: true,
+  selfPurchase: true,
   orderedAt: true,
   buyerCity: true,
   items: {
@@ -245,6 +248,7 @@ function toOrderRow(order: DbOrder, lookup: SkuLookup): OrderRow {
     payout: round(payout),
     netProfit: round(netProfit),
     margin: pct(netProfit, revenue),
+    selfPurchase: order.selfPurchase,
   };
 }
 
@@ -362,6 +366,7 @@ router.get(
           deliveryType: true,
           orderedAt: true,
           buyerCity: true,
+          selfPurchase: true,
           items: { select: { revenue: true, netProfit: true, status: true, returnedAt: true } },
         },
       }),
@@ -393,6 +398,7 @@ router.get(
     let periodRevenue = 0;
     let periodProfit = 0;
     let ordersActive = 0;
+    let ordersSelf = 0;
     let ordersCanceled = 0;
     let ordersReturned = 0;
 
@@ -406,6 +412,15 @@ router.get(
           profit += it.netProfit;
           effective = true;
         }
+      }
+      /*
+       * O'z xaridi (services/self-purchase.ts): buyurtma sanoqda va kesimlarda
+       * qoladi, tushum va foyda esa nolga — soatlik grafikning "Tushum"
+       * ko'rinishiga ham, shaharlar tushumiga ham kirmaydi.
+       */
+      if (o.selfPurchase) {
+        revenue = 0;
+        profit = 0;
       }
       periodRevenue += revenue;
       periodProfit += profit;
@@ -424,6 +439,7 @@ router.get(
         continue;
       }
       ordersActive += 1;
+      if (o.selfPurchase) ordersSelf += 1;
 
       const local = toLocal(o.orderedAt);
       const hourBucket = hourly[local.getUTCHours()];
@@ -474,6 +490,7 @@ router.get(
       revenue: round(periodRevenue),
       netProfit: round(periodProfit),
       ordersActive,
+      ordersSelf,
       ordersCanceled,
       ordersReturned,
       orders,
@@ -692,6 +709,48 @@ router.get(
     };
 
     res.json(payload);
+  }),
+);
+
+/**
+ * PATCH /orders/:id/self-purchase — "O'zim sotib oldim" belgisi
+ * (services/self-purchase.ts). Faqat egasi va menejer: belgi butun
+ * kompaniyaning foyda va marja raqamlarini o'zgartiradi.
+ *
+ * Belgi `Order` da turadi: importer buyurtmani yangilaganda pozitsiyalarni
+ * o'chirib qayta yozadi, buyurtma qatori esa saqlanadi — belgi yo'qolmaydi.
+ */
+router.patch(
+  '/orders/:id/self-purchase',
+  requireFeature('sales_analytics'),
+  requireRole('owner', 'manager'),
+  ah(async (req, res) => {
+    const { company, user } = companyCtx(req);
+    const { value } = selfPurchaseSchema.parse(req.body ?? {});
+    const key = req.params.id;
+
+    const order = await prisma.order.findFirst({
+      where: { store: { companyId: company.id }, OR: [{ id: key }, { uzumOrderId: key }] },
+      select: { id: true, uzumOrderId: true, selfPurchase: true },
+    });
+    if (!order) throw AppError.notFound('Buyurtma topilmadi');
+
+    if (order.selfPurchase !== value) {
+      await prisma.$transaction([
+        prisma.order.update({ where: { id: order.id }, data: { selfPurchase: value } }),
+        prisma.auditLog.create({
+          data: {
+            userId: user.id,
+            action: value ? 'order.self_purchase_on' : 'order.self_purchase_off',
+            entity: 'order',
+            entityId: order.id,
+            meta: JSON.stringify({ companyId: company.id, uzumOrderId: order.uzumOrderId }),
+          },
+        }),
+      ]);
+    }
+
+    res.json({ id: order.id, selfPurchase: value });
   }),
 );
 

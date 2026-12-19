@@ -393,7 +393,7 @@ router.get(
           status: true,
           returnedAt: true,
           orderedAt: true,
-          order: { select: { uzumOrderId: true, status: true, deliveryType: true, buyerCity: true } },
+          order: { select: { uzumOrderId: true, status: true, deliveryType: true, buyerCity: true, selfPurchase: true } },
         },
       }),
       getSkuCatalog(storeIds, true),
@@ -434,7 +434,7 @@ router.get(
       const row: Cell[] = [
         toBusinessDate(it.orderedAt),
         dash(it.order.uzumOrderId),
-        ORDER_STATUS_LABEL[status],
+        it.order.selfPurchase ? `${ORDER_STATUS_LABEL[status]} · o‘z xaridi` : ORDER_STATUS_LABEL[status],
         toDeliveryType(it.order.deliveryType),
         dash(it.order.buyerCity),
         dash(it.skuCode ?? info?.sku ?? null),
@@ -450,7 +450,8 @@ router.get(
         pct(it.netProfit, it.revenue),
       ];
 
-      if (status !== 'canceled' && status !== 'returned') counted.push(row);
+      // O'z xaridi (services/self-purchase.ts) qatorda ko'rinadi, JAMI ga kirmaydi
+      if (status !== 'canceled' && status !== 'returned' && !it.order.selfPurchase) counted.push(row);
       return row;
     });
 
@@ -470,7 +471,7 @@ router.get(
         columns,
         counted,
         { 15: pct(profitSum, revenueSum) },
-        'JAMI (bekor va qaytarilganlarsiz)',
+        'JAMI (bekor, qaytarilgan va o‘z xaridlarisiz)',
       ),
       note: limitNote(total),
     });

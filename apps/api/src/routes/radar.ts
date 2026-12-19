@@ -342,7 +342,8 @@ router.get(
         ? prisma.orderItem.findMany({
             where: {
               orderedAt: { gte: businessDayStart(earliest), lt: businessDayStart(today) },
-              order: { storeId: { in: storeIds } },
+              // O'z xaridlari (services/self-purchase.ts) sotuv sur'atiga kirmaydi
+              order: { storeId: { in: storeIds }, selfPurchase: false },
               skuId: { not: null },
             },
             select: ITEM_SELECT,

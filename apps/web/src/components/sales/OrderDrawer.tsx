@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
-import { Calendar, Hash, MapPin, Package } from '@/components/icons';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Calendar, Hash, MapPin, Package, UserRound } from '@/components/icons';
 import type { OrderRow } from '@savdoiq/shared';
-import { Drawer, ProductThumb } from '@/components/ui';
+import { Button, Drawer, ProductThumb, toast } from '@/components/ui';
 import { registerNamespace, useFormat, useT } from '@/i18n';
+import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { DeliveryBadge, OrderStatusBadge } from './OrderBadges';
+import { useSession } from '@/store/session';
+import { DeliveryBadge, OrderStatusBadge, SelfPurchaseBadge } from './OrderBadges';
 
 registerNamespace('salesOrder', {
   uz: {
@@ -25,6 +28,15 @@ registerNamespace('salesOrder', {
     margin: 'Marja',
     noCity: 'Ko‘rsatilmagan',
     noSku: 'SKU yo‘q',
+    'self.title': 'O‘zim sotib oldim',
+    'self.body': 'Buyurtmalar soniga kiradi, lekin tushum, foyda, marja va sotilgan donaga qo‘shilmaydi. Pul kalendari o‘zgarmaydi.',
+    'self.mark': 'Belgilash',
+    'self.unmark': 'Belgini olib tashlash',
+    'self.marked': 'O‘z xaridi deb belgilandi',
+    'self.unmarked': 'Belgi olib tashlandi',
+    'self.refreshed': 'Foyda va marja qayta hisoblandi',
+    'self.viewer': 'Belgini faqat egasi yoki menejer o‘zgartira oladi',
+    'self.error': 'Bajarilmadi',
   },
   ru: {
     title: 'Детали заказа',
@@ -44,6 +56,15 @@ registerNamespace('salesOrder', {
     margin: 'Маржа',
     noCity: 'Не указан',
     noSku: 'Без SKU',
+    'self.title': 'Самовыкуп',
+    'self.body': 'Входит в число заказов, но не в выручку, прибыль, маржу и проданные штуки. Денежный календарь не меняется.',
+    'self.mark': 'Отметить',
+    'self.unmark': 'Снять отметку',
+    'self.marked': 'Отмечено как самовыкуп',
+    'self.unmarked': 'Отметка снята',
+    'self.refreshed': 'Прибыль и маржа пересчитаны',
+    'self.viewer': 'Изменить может только владелец или менеджер',
+    'self.error': 'Не удалось',
   },
   en: {
     title: 'Order details',
@@ -63,6 +84,15 @@ registerNamespace('salesOrder', {
     margin: 'Margin',
     noCity: 'Not specified',
     noSku: 'No SKU',
+    'self.title': 'I bought this myself',
+    'self.body': 'Counted in orders, but not in revenue, profit, margin or units sold. The cash calendar is unchanged.',
+    'self.mark': 'Mark',
+    'self.unmark': 'Remove mark',
+    'self.marked': 'Marked as self-purchase',
+    'self.unmarked': 'Mark removed',
+    'self.refreshed': 'Profit and margin recalculated',
+    'self.viewer': 'Only the owner or a manager can change this',
+    'self.error': 'Failed',
   },
 });
 
@@ -120,10 +150,67 @@ function MoneyRow({
   );
 }
 
+/**
+ * "O'zim sotib oldim" — sotuvchi o'z tovarini narxni tushirib o'zi sotib
+ * olgan bo'lsa (api services/self-purchase.ts). Belgi butun kompaniya
+ * raqamlarini o'zgartiradi, shuning uchun faqat egasi va menejer qo'yadi.
+ */
+function SelfPurchaseCard({ order, onChange }: { order: OrderRow; onChange: (value: boolean) => void }) {
+  const t = useT('salesOrder');
+  const qc = useQueryClient();
+  const role = useSession((st) => st.me?.company?.role);
+  const canEdit = role === 'owner' || role === 'manager';
+
+  const m = useMutation({
+    mutationFn: (value: boolean) =>
+      api.patch<{ id: string; selfPurchase: boolean }>(`/sales/orders/${encodeURIComponent(order.id)}/self-purchase`, {
+        value,
+      }),
+    onSuccess: (res) => {
+      onChange(res.selfPurchase);
+      toast.success(res.selfPurchase ? t('self.marked') : t('self.unmarked'), t('self.refreshed'));
+      // Panel, mahsulotlar, moliya, hisobotlar — hammasi shu belgiga qaraydi
+      void qc.invalidateQueries();
+    },
+    onError: (err) => toast.error(t('self.error'), err instanceof ApiError ? err.message : undefined),
+  });
+
+  return (
+    <div
+      className={cn(
+        'rounded-xl border p-4',
+        order.selfPurchase ? 'border-warn/25 bg-warn/10' : 'border-line bg-surface-2',
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink">{t('self.title')}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{canEdit ? t('self.body') : t('self.viewer')}</p>
+        </div>
+        {canEdit ? (
+          <Button
+            size="sm"
+            variant={order.selfPurchase ? 'outline' : 'primary'}
+            loading={m.isPending}
+            onClick={() => m.mutate(!order.selfPurchase)}
+          >
+            {order.selfPurchase ? t('self.unmark') : t('self.mark')}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /** Jadval qatoriga bosilganda ochiladigan buyurtma kartochkasi */
-export function OrderDrawer({ order, onClose }: { order: OrderRow | null; onClose: () => void }) {
+export function OrderDrawer({ order: picked, onClose }: { order: OrderRow | null; onClose: () => void }) {
   const t = useT('salesOrder');
   const f = useFormat();
+  // Jadvaldagi satr — tanlangan paytdagi nusxa; belgi o'zgarsa kartochkada darhol ko'rinsin
+  const [self, setSelf] = useState<boolean | null>(null);
+  useEffect(() => setSelf(null), [picked?.id]);
+  const order = picked && self !== null ? { ...picked, selfPurchase: self } : picked;
 
   return (
     <Drawer open={Boolean(order)} onClose={onClose} title={t('title')}>
@@ -140,6 +227,7 @@ export function OrderDrawer({ order, onClose }: { order: OrderRow | null; onClos
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <OrderStatusBadge status={order.status} />
                 <DeliveryBadge type={order.deliveryType} />
+                {order.selfPurchase ? <SelfPurchaseBadge /> : null}
               </div>
             </div>
           </div>
@@ -166,6 +254,8 @@ export function OrderDrawer({ order, onClose }: { order: OrderRow | null; onClos
               value={`${f.num(order.qty)} ${t('unit')}`}
             />
           </div>
+
+          <SelfPurchaseCard order={order} onChange={setSelf} />
 
           <div className="card p-5">
             <h4 className="section-title mb-2 text-base">{t('money')}</h4>

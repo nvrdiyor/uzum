@@ -55,6 +55,7 @@ import { resolveRange } from '../lib/period.js';
 import { getSkuCatalog, getStoreIds } from '../services/common.js';
 import { comparablePeriod } from '../services/pnl.js';
 import { realReason, splitLine } from '../services/returns.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -186,7 +187,8 @@ async function collect(
   if (storeIds.length === 0) return out;
 
   const items = await prisma.orderItem.findMany({
-    where: { orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } } },
+    // O'z xaridlari (services/self-purchase.ts) xaridor voronkasiga kirmaydi
+    where: realSales({ orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } } }),
     select: {
       orderId: true,
       skuId: true,

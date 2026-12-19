@@ -15,6 +15,8 @@ registerNamespace('salesMeta', {
     'type.hint.FBO': 'Uzum ombori orqali',
     'type.hint.FBS': 'O‘z omboringizdan',
     'type.hint.DBS': 'O‘zingiz yetkazasiz',
+    self: 'O‘z xaridi',
+    selfHint: 'O‘zingiz sotib olgansiz: buyurtmalar soniga kiradi, tushum, foyda va marjaga kirmaydi',
   },
   ru: {
     'status.new': 'Новый',
@@ -28,6 +30,8 @@ registerNamespace('salesMeta', {
     'type.hint.FBO': 'Со склада Uzum',
     'type.hint.FBS': 'С вашего склада',
     'type.hint.DBS': 'Доставка продавцом',
+    self: 'Самовыкуп',
+    selfHint: 'Куплено вами: входит в число заказов, но не в выручку, прибыль и маржу',
   },
   en: {
     'status.new': 'New',
@@ -41,6 +45,8 @@ registerNamespace('salesMeta', {
     'type.hint.FBO': 'From the Uzum warehouse',
     'type.hint.FBS': 'From your own warehouse',
     'type.hint.DBS': 'Delivered by the seller',
+    self: 'Self-purchase',
+    selfHint: 'Bought by you: counted in orders, but not in revenue, profit or margin',
   },
 });
 
@@ -76,6 +82,16 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
     <Badge tone={ORDER_STATUS_TONE[status] ?? 'muted'} dot>
       {t(`status.${status}`)}
     </Badge>
+  );
+}
+
+/** O'z xaridi — sotuvchi o'zi sotib olgan buyurtma (api services/self-purchase.ts) */
+export function SelfPurchaseBadge() {
+  const t = useT('salesMeta');
+  return (
+    <span title={t('selfHint')}>
+      <Badge tone="warn">{t('self')}</Badge>
+    </span>
   );
 }
 

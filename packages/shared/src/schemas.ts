@@ -187,6 +187,11 @@ export const batchExtraSchema = z.object({
   kind: z.enum(['road', 'other']).optional(),
 });
 
+/** PATCH /sales/orders/:id/self-purchase — buyurtmani o'z xaridi deb belgilash yoki belgini olib tashlash */
+export const selfPurchaseSchema = z.object({
+  value: z.boolean(),
+});
+
 export const batchCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
   /** Berilmasa — Markaziy bank kursi */

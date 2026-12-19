@@ -58,7 +58,8 @@ async function recentSales(storeIds: string[]): Promise<Map<string, { units: num
     by: ['skuId'],
     where: {
       skuId: { not: null },
-      order: { storeId: { in: storeIds } },
+      // O'z xaridlari (services/self-purchase.ts) organik sotuv emas
+      order: { storeId: { in: storeIds }, selfPurchase: false },
       orderedAt: { gte: from, lt: toExclusive },
       status: { notIn: ['canceled', 'returned'] },
     },

@@ -51,6 +51,7 @@ import { getLatestStocks, getSkuCatalog, type SkuInfo } from './common.js';
 import { getAdFeesBySku, getPeriodCosts, getPeriodCostsByDay } from './pnl.js';
 import { returnsRate, splitLine, summarizeReturns } from './returns.js';
 import { getDailySeriesByBasis, lineDate, lineDateWhere, orderDateWhere } from './sale-basis.js';
+import { realSales } from './self-purchase.js';
 
 // ─────────────────────────── Doimiylar ───────────────────────────
 
@@ -214,7 +215,8 @@ async function collectSnapshot(
   const [items, costs] = await Promise.all([
     storeIds.length
       ? prisma.orderItem.findMany({
-          where: lineDateWhere(storeIds, from, toExclusive, basis, now),
+          // O'z xaridlari (services/self-purchase.ts) hisobot pul va donasiga kirmaydi; buyurtma sonlari — collectOrderStats'da
+          where: realSales(lineDateWhere(storeIds, from, toExclusive, basis, now)),
           select: {
             skuId: true,
             qty: true,
@@ -926,7 +928,7 @@ export async function collectMonthCompare(
     storeIds.length
       ? basis === 'receipt'
         ? prisma.orderItem.findMany({
-            where: lineDateWhere(storeIds, spanFrom, spanTo, basis),
+            where: realSales(lineDateWhere(storeIds, spanFrom, spanTo, basis)),
             select: {
               orderedAt: true,
               revenue: true,
@@ -937,7 +939,7 @@ export async function collectMonthCompare(
             },
           })
         : prisma.orderItem.findMany({
-            where: { orderedAt: { gte: spanFrom, lt: spanTo }, order: { storeId: { in: storeIds } } },
+            where: realSales({ orderedAt: { gte: spanFrom, lt: spanTo }, order: { storeId: { in: storeIds } } }),
             select: { orderedAt: true, revenue: true, netProfit: true, status: true, returnedAt: true },
           })
       : Promise.resolve([]),

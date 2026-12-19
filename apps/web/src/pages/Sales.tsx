@@ -39,7 +39,13 @@ import { BarsChart, ChartCard, DonutChart } from '@/components/charts';
 import { FilterBar } from '@/components/filters';
 import { SkuSearchInput } from '@/components/products/SkuSearchInput';
 import { DataFreshness } from '@/components/trust/DataFreshness';
-import { DELIVERY_TYPES, DeliveryBadge, ORDER_STATUSES, OrderStatusBadge } from '@/components/sales/OrderBadges';
+import {
+  DELIVERY_TYPES,
+  DeliveryBadge,
+  ORDER_STATUSES,
+  OrderStatusBadge,
+  SelfPurchaseBadge,
+} from '@/components/sales/OrderBadges';
 import { OrderDrawer } from '@/components/sales/OrderDrawer';
 import { useDebounced } from '@/components/sales/useDebounced';
 import { registerNamespace, useFormat, useT } from '@/i18n';
@@ -62,6 +68,8 @@ registerNamespace('sales', {
     'kpi.avgCheck': 'O‘rtacha chek',
     'kpi.ordersHint': 'Tanlangan davr uchun',
     'kpi.ordersExcluded': 'Bekor qilingan {c} ta va qaytarilgan {r} ta kirmaydi',
+    'kpi.ordersSelf': 'shundan o‘z xaridi {n} ta',
+    'kpi.selfExcluded': 'o‘z xaridlari ({n} ta) kirmaydi',
     'kpi.revenueHint': 'Bekor va qaytarilganlarsiz, butun davr',
     'kpi.profitHint': 'Komissiya, yetkazish, tannarx va soliq ayirilgan. Omborga logistika va reklama kirmaydi',
     'kpi.avgCheckHint': 'Tushum / faol buyurtmalar',
@@ -122,6 +130,8 @@ registerNamespace('sales', {
     'kpi.avgCheck': 'Средний чек',
     'kpi.ordersHint': 'За выбранный период',
     'kpi.ordersExcluded': 'Без отменённых ({c}) и возвращённых ({r})',
+    'kpi.ordersSelf': 'из них самовыкуп: {n}',
+    'kpi.selfExcluded': 'без самовыкупов ({n})',
     'kpi.revenueHint': 'Без отменённых и возвратов, весь период',
     'kpi.profitHint': 'За вычетом комиссии, доставки, себестоимости и налога. Логистика на склад и реклама не входят',
     'kpi.avgCheckHint': 'Выручка / активные заказы',
@@ -182,6 +192,8 @@ registerNamespace('sales', {
     'kpi.avgCheck': 'Average check',
     'kpi.ordersHint': 'For the selected period',
     'kpi.ordersExcluded': 'Excludes {c} cancelled and {r} returned',
+    'kpi.ordersSelf': 'incl. {n} self-purchases',
+    'kpi.selfExcluded': 'excludes {n} self-purchases',
     'kpi.revenueHint': 'Excludes cancelled and returned, whole period',
     'kpi.profitHint': 'Net of commission, delivery, cost and tax. Inbound logistics and ads are not included',
     'kpi.avgCheckHint': 'Revenue / active orders',
@@ -351,6 +363,9 @@ export default function Sales() {
     const revenue = data?.revenue ?? 0;
     const profit = data?.netProfit ?? 0;
     const ordersActive = data?.ordersActive ?? 0;
+    // O'z xaridlari sonda bor, tushumda yo'q — o'rtacha chek ularsiz
+    const ordersSelf = data?.ordersSelf ?? 0;
+    const paidOrders = ordersActive - ordersSelf;
     return {
       // Faqat tirik buyurtmalar: bekor qilingani va qaytarilgani sanoqdan chiqadi
       orders: ordersActive,
@@ -358,7 +373,8 @@ export default function Sales() {
       revenue,
       profit,
       marginPct: revenue > 0 ? (profit / revenue) * 100 : 0,
-      avgCheck: ordersActive > 0 ? revenue / ordersActive : 0,
+      avgCheck: paidOrders > 0 ? revenue / paidOrders : 0,
+      self: ordersSelf,
     };
   }, [data]);
 
@@ -449,7 +465,12 @@ export default function Sales() {
       {
         key: 'status',
         header: t('col.status'),
-        render: (row) => <OrderStatusBadge status={row.status} />,
+        render: (row) => (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <OrderStatusBadge status={row.status} />
+            {row.selfPurchase ? <SelfPurchaseBadge /> : null}
+          </span>
+        ),
         sortValue: (row) => row.status,
         sortable: true,
       },
@@ -634,11 +655,14 @@ export default function Sales() {
               <StatCard
                 label={t('kpi.orders')}
                 value={f.num(kpi.orders)}
-                hint={
+                hint={[
                   kpi.excluded.canceled + kpi.excluded.returned > 0
                     ? t('kpi.ordersExcluded', { c: f.num(kpi.excluded.canceled), r: f.num(kpi.excluded.returned) })
-                    : t('kpi.ordersHint')
-                }
+                    : t('kpi.ordersHint'),
+                  kpi.self > 0 ? t('kpi.ordersSelf', { n: f.num(kpi.self) }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 icon={<ShoppingBag className="h-5 w-5" />}
                 tone="info"
                 loading={isLoading}
@@ -646,7 +670,11 @@ export default function Sales() {
               <StatCard
                 label={t('kpi.revenue')}
                 value={f.money(kpi.revenue)}
-                hint={t('kpi.revenueHint')}
+                hint={
+                  kpi.self > 0
+                    ? `${t('kpi.revenueHint')} · ${t('kpi.selfExcluded', { n: f.num(kpi.self) })}`
+                    : t('kpi.revenueHint')
+                }
                 icon={<TrendingUp className="h-5 w-5" />}
                 tone="brand"
                 loading={isLoading}

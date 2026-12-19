@@ -37,6 +37,7 @@ import { comparablePeriod, getNetDailySeries, getPreviousNetSeries, type NetDail
 import { lineDateWhere } from '../services/sale-basis.js';
 import { getUzumBalance } from '../services/balance.js';
 import { getPayoutRules, nextPayoutFromToday } from '../services/payout-schedule.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -170,7 +171,8 @@ async function sumLiveLines(storeIds: string[], from: Date, toExclusive: Date, b
   const t = { revenue: 0, payout: 0, cogs: 0, units: 0, commission: 0, logistics: 0, otherCost: 0, tax: 0 };
   if (storeIds.length === 0) return t;
   const items = await prisma.orderItem.findMany({
-    where: lineDateWhere(storeIds, from, toExclusive, basis),
+    // O'z xaridlari (services/self-purchase.ts) P&L ga kirmaydi; "To'langan/kutilmoqda" (pul) — o'zgarmaydi
+    where: realSales(lineDateWhere(storeIds, from, toExclusive, basis)),
     select: {
       qty: true,
       revenue: true,

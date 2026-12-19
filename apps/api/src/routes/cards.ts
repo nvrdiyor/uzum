@@ -61,6 +61,7 @@ import { companyCtx, requireAuth, requireCompany, requireFeature, requireRole } 
 import { paginate, resolveRange } from '../lib/period.js';
 import { getLatestStocks, getStoreIds } from '../services/common.js';
 import { aggregateSalesNet, getAdFeesBySku } from '../services/pnl.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany, requireFeature('card_seo'));
@@ -793,7 +794,8 @@ router.get(
     if (appliedAt) windows.push({ orderedAt: { gte: beforeFrom, lt: afterTo } });
     const items: (ItemRow & { skuId: string | null })[] = skuIds.length
       ? await prisma.orderItem.findMany({
-          where: { skuId: { in: skuIds }, OR: windows },
+          // O'z xaridlari (services/self-purchase.ts) kartochka o'zgarishi samarasiga kirmaydi
+          where: realSales({ skuId: { in: skuIds }, OR: windows }),
           select: {
             skuId: true,
             orderId: true,

@@ -583,7 +583,8 @@ export async function getSeasonRates(
   const items = await prisma.orderItem.findMany({
     where: {
       skuId: { in: [...windows.keys()] },
-      order: { storeId: { in: storeIds } },
+      // O'z xaridlari (services/self-purchase.ts) sotuv sur'atiga kirmaydi
+      order: { storeId: { in: storeIds }, selfPurchase: false },
       orderedAt: { gte: from, lt: to },
       status: { notIn: ['canceled', 'returned'] },
       returnedAt: null,

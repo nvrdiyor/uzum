@@ -62,6 +62,7 @@ import { daysSince, getAvgDaily, getLastSaleDates, getLatestStocks, getSkuCatalo
 import { comparablePeriod } from '../services/pnl.js';
 import { buildProductProfit } from '../services/product-profit.js';
 import { splitLine } from '../services/returns.js';
+import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -130,7 +131,8 @@ async function collectLines(
   const out = new Map<string, LineBucket>();
   if (storeIds.length === 0) return out;
   const items = await prisma.orderItem.findMany({
-    where: { orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } }, skuId: { not: null } },
+    // O'z xaridlari (services/self-purchase.ts) kategoriya sotuvi va foydasiga kirmaydi
+    where: realSales({ orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } }, skuId: { not: null } }),
     select: LINE_SELECT,
   });
   for (const it of items) {

@@ -115,8 +115,10 @@ export interface PeriodTotals {
   handedUnits: number;
   /** Davrdagi barcha buyurtmalar */
   ordersTotal: number;
-  /** Bekor qilinmagan va qaytarilmagan buyurtmalar (o'rtacha chek uchun) */
+  /** Bekor qilinmagan va qaytarilmagan buyurtmalar (o'z xaridlari ham shu yerda) */
   ordersActive: number;
+  /** Shulardan o'z xaridlari (services/self-purchase.ts) — o'rtacha chekning maxrajiga kirmaydi */
+  ordersSelf: number;
   ordersDelivered: number;
   ordersCanceled: number;
   ordersReturned: number;
@@ -137,6 +139,7 @@ const emptyTotals = (): PeriodTotals => ({
   handedUnits: 0,
   ordersTotal: 0,
   ordersActive: 0,
+  ordersSelf: 0,
   ordersDelivered: 0,
   ordersCanceled: 0,
   ordersReturned: 0,
@@ -161,6 +164,7 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
       storeId: true,
       status: true,
       deliveredAt: true,
+      selfPurchase: true,
       items: {
         select: {
           skuId: true,
@@ -195,6 +199,20 @@ export async function collectTotals(storeIds: string[], from: Date, toExclusive:
        * tushib qolardi, bekor/qaytganlari esa darhol kirardi.
        */
       if (o.deliveredAt) t.ordersDelivered += 1;
+      if (o.selfPurchase) t.ordersSelf += 1;
+    }
+
+    /*
+     * O'z xaridi (services/self-purchase.ts) — buyurtma yuqorida sanaldi,
+     * do'kon kesimida ham buyurtma bo'lib qoladi; tushum, foyda, dona va
+     * qaytarishga kirmaydi.
+     */
+    if (o.selfPurchase) {
+      // Pastdagi umumiy qoida kabi: do'kon kesimida buyurtma holatidan qat'i nazar sanaladi
+      const self = t.byStore.get(o.storeId) ?? { revenue: 0, orders: 0 };
+      self.orders += 1;
+      t.byStore.set(o.storeId, self);
+      continue;
     }
 
     let orderRevenue = 0;
@@ -706,8 +724,9 @@ router.get(
     // ROI maxraji — tovarga sarflangan pul: tannarx va bir donaga qo'shimcha xarajat
     const curRoi = pct(curNet, investedIn(cur.cogs, cur.otherCost));
     const prevRoi = pct(prevNet, investedIn(prev.cogs, prev.otherCost));
-    const curAvgCheck = safeDiv(cur.revenue, cur.ordersActive);
-    const prevAvgCheck = safeDiv(prev.revenue, prev.ordersActive);
+    // O'z xaridlari tushumga kirmaydi — maxrajga ham kirmasin, aks holda chek pasayib ko'rinadi
+    const curAvgCheck = safeDiv(cur.revenue, cur.ordersActive - cur.ordersSelf);
+    const prevAvgCheck = safeDiv(prev.revenue, prev.ordersActive - prev.ordersSelf);
     // Sotib olish darajasi: qabul qilingan / (qabul qilingan + qaytarilgan + bekor qilingan); yo'ldagilar kirmaydi
     const curBuyoutBase = cur.ordersDelivered + cur.ordersReturned + cur.ordersCanceled;
     const prevBuyoutBase = prev.ordersDelivered + prev.ordersReturned + prev.ordersCanceled;
@@ -923,7 +942,14 @@ async function lightTotals(
   if (storeIds.length === 0) return { revenue: 0, netProfit: 0, orders: 0 };
   const items = await prisma.orderItem.findMany({
     where: { orderedAt: { gte: from, lt: toExclusive }, order: { storeId: { in: storeIds } } },
-    select: { revenue: true, netProfit: true, status: true, returnedAt: true, orderId: true },
+    select: {
+      revenue: true,
+      netProfit: true,
+      status: true,
+      returnedAt: true,
+      orderId: true,
+      order: { select: { selfPurchase: true } },
+    },
   });
   let revenue = 0;
   let netProfit = 0;
@@ -931,8 +957,11 @@ async function lightTotals(
   for (const it of items) {
     const returned = it.status === 'returned' || Boolean(it.returnedAt);
     if (returned || it.status === 'canceled') continue;
-    revenue += it.revenue;
-    netProfit += it.netProfit;
+    // O'z xaridi (services/self-purchase.ts): buyurtma sanaladi, pul — yo'q
+    if (!it.order.selfPurchase) {
+      revenue += it.revenue;
+      netProfit += it.netProfit;
+    }
     orderIds.add(it.orderId);
   }
   return { revenue, netProfit, orders: orderIds.size };
@@ -1012,7 +1041,8 @@ router.get(
       const groups = await prisma.orderItem.groupBy({
         by: ['skuId', 'purchasePrice'],
         where: {
-          order: { storeId: { in: storeIds }, orderedAt: { gte: range.from, lt: range.toExclusive } },
+          // O'z xaridlari (services/self-purchase.ts) collectTotals'dagi kabi tushumga kirmaydi
+          order: { storeId: { in: storeIds }, orderedAt: { gte: range.from, lt: range.toExclusive }, selfPurchase: false },
           // collectTotals'dagi `!returned && status !== 'canceled'` (returned = status 'returned' yoki returnedAt bor)
           status: { notIn: ['canceled', 'returned'] },
           returnedAt: null,

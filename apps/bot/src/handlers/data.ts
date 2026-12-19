@@ -113,6 +113,7 @@ export async function buildPeriodReport(companyId: string, range: ReportRange, t
       where: { storeId: { in: storeIds }, orderedAt: { gte: from, lt: toExclusive } },
       select: {
         status: true,
+        selfPurchase: true,
         items: {
           select: {
             skuId: true,
@@ -149,6 +150,8 @@ export async function buildPeriodReport(companyId: string, range: ReportRange, t
   // ostida jamlanadi (nom bo'yicha), nom bo'lmasa SKU bo'yicha
   const byProduct = new Map<string, { title: string | null; skuId: string | null; revenue: number; units: number }>();
   for (const o of orders) {
+    // O'z xaridlari top mahsulotlarga kirmaydi (sumLineTotals bilan bir xil)
+    if (o.selfPurchase) continue;
     for (const it of o.items) {
       if (!isLiveLine(it)) continue;
       const key = it.title ?? it.skuId ?? it.skuCode ?? 'unknown';
