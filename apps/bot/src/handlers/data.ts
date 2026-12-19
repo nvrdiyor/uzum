@@ -22,7 +22,7 @@ import {
 } from '@savdoiq/shared';
 import { prisma } from '../lib/db.js';
 import { env } from '../lib/env.js';
-import { encryptSecret, randomCode, randomTicketCode } from '../crypto.js';
+import { encryptSecret, randomLoginCode, randomTicketCode } from '../crypto.js';
 import { toBotLang, type BotLang } from '../i18n.js';
 import {
   dashboardKpis,
@@ -204,6 +204,8 @@ export interface StockAlert {
 
 export interface LoginTicket {
   code: string;
+  /** O'qish uchun ikki guruhga bo'lingan ko'rinishi ("ABCD-EFGH"); sayt chiziqchani o'zi olib tashlaydi */
+  display: string;
   url: string;
   minutes: number;
 }
@@ -217,11 +219,11 @@ export async function createLoginCode(userId: string, telegramId: string): Promi
     data: { status: 'canceled', consumedAt: new Date() },
   });
 
-  let code = randomCode(6);
+  let code = randomLoginCode();
   for (let i = 0; i < 10; i += 1) {
     const busy = await prisma.loginCode.findUnique({ where: { code }, select: { id: true } });
     if (!busy) break;
-    code = randomCode(6);
+    code = randomLoginCode();
   }
 
   await prisma.loginCode.create({
@@ -237,6 +239,7 @@ export async function createLoginCode(userId: string, telegramId: string): Promi
 
   return {
     code,
+    display: `${code.slice(0, 4)}-${code.slice(4)}`,
     url: `${env.webUrl}/login?code=${code}`,
     minutes: LOGIN_CODE_TTL_MINUTES,
   };

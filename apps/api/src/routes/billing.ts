@@ -312,7 +312,7 @@ export async function activatePlan(
 /**
  * Hisob-fakturani to'langan deb belgilaydi va barcha yon ta'sirlarni bajaradi:
  * tarifni faollashtirish, referal bonusi, bildirishnoma, audit.
- * Idempotent — ikkinchi chaqiruvda hech narsa o'zgarmaydi.
+ * Idempotent — ikkinchi (shu jumladan bir vaqtdagi) chaqiruvda hech narsa o'zgarmaydi.
  */
 export async function markInvoicePaid(
   invoiceId: string,
@@ -334,14 +334,29 @@ export async function markInvoicePaid(
     throw AppError.badRequest('Bekor qilingan hisob-fakturani to‘langan deb belgilab bo‘lmaydi');
   }
 
-  const updated = await prisma.invoice.update({
-    where: { id: invoice.id },
+  /*
+   * Atomik o'tish: hisob-fakturani FAQAT bitta chaqiruv "to'langan" qila oladi.
+   * Ilgari holat o'qilib, keyin `update` qilinardi — Payme/Click webhooki qayta
+   * kelsa yoki admin tasdig'i webhook bilan bir vaqtga to'g'ri kelsa, ikkala
+   * chaqiruv ham "pending" ni ko'rib, tarifni IKKI marta uzaytirardi va referal
+   * bonusini ikki marta yozardi. Endi shartli `updateMany` dan keyin `count === 1`
+   * bo'lgan chaqiruvgina yon ta'sirlarni bajaradi.
+   */
+  const claimed = await prisma.invoice.updateMany({
+    where: { id: invoice.id, status: { notIn: ['paid', 'canceled', 'expired'] } },
     data: {
       status: 'paid',
       paidAt: new Date(),
       ...(opts.externalId ? { externalId: opts.externalId } : {}),
     },
   });
+  if (claimed.count !== 1) {
+    // Boshqa chaqiruv shu orada o'zgartirib ulgurdi — uning natijasini qaytaramiz
+    const current = await prisma.invoice.findUnique({ where: { id: invoice.id } });
+    if (current?.status === 'paid') return { invoice: toInvoiceRow(current), alreadyPaid: true };
+    throw AppError.badRequest('Bekor qilingan hisob-fakturani to‘langan deb belgilab bo‘lmaydi');
+  }
+  const updated = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
 
   await activatePlan(invoice.companyId, invoice.plan, invoice.months);
   await accrueReferralBonus({
@@ -586,11 +601,12 @@ router.post(
 
     if (isCancelEvent(body)) {
       if (invoice.status === 'pending') {
-        await prisma.invoice.update({
-          where: { id: invoice.id },
+        // Shartli: shu orada to'lov tasdiqlangan bo'lsa, hisob "to'langan"ligicha qoladi
+        const changed = await prisma.invoice.updateMany({
+          where: { id: invoice.id, status: 'pending' },
           data: { status: 'canceled', ...(externalId ? { externalId } : {}) },
         });
-        await releaseInvoiceBonus(invoice.id);
+        if (changed.count === 1) await releaseInvoiceBonus(invoice.id);
       }
       res.json({ ok: true, invoiceId: invoice.id, status: 'canceled', result: { state: -1 } });
       return;
@@ -681,11 +697,12 @@ router.post(
     // Click xatolik bilan chaqirsa yoki bekor qilinsa
     if (error < 0 || isCancelEvent(body)) {
       if (invoice.status === 'pending') {
-        await prisma.invoice.update({
-          where: { id: invoice.id },
+        // Shartli: shu orada to'lov tasdiqlangan bo'lsa, hisob "to'langan"ligicha qoladi
+        const changed = await prisma.invoice.updateMany({
+          where: { id: invoice.id, status: 'pending' },
           data: { status: 'canceled', ...(externalId ? { externalId } : {}) },
         });
-        await releaseInvoiceBonus(invoice.id);
+        if (changed.count === 1) await releaseInvoiceBonus(invoice.id);
       }
       res.json({ ...base, ok: true, status: 'canceled' });
       return;
@@ -848,8 +865,12 @@ router.post(
       select: { id: true },
     });
     for (const s of stale) {
-      await prisma.invoice.update({ where: { id: s.id }, data: { status: 'canceled' } });
-      await releaseInvoiceBonus(s.id);
+      // Shartli: shu lahzada to'langan hisob bekor qilinmaydi, bonusi ham qaytmaydi
+      const changed = await prisma.invoice.updateMany({
+        where: { id: s.id, status: 'pending' },
+        data: { status: 'canceled' },
+      });
+      if (changed.count === 1) await releaseInvoiceBonus(s.id);
     }
 
     const invoice = await prisma.invoice.create({
@@ -971,7 +992,19 @@ router.post(
       return;
     }
 
-    const updated = await prisma.invoice.update({ where: { id: invoice.id }, data: { status: 'canceled' } });
+    // Shartli o'tish: shu orada to'lov kelib ulgurgan bo'lsa, "to'langan" hisob bekor
+    // qilinmaydi va unga sarflangan bonus qaytarilmaydi (markInvoicePaid bilan poyga)
+    const changed = await prisma.invoice.updateMany({
+      where: { id: invoice.id, status: { notIn: ['paid', 'canceled'] } },
+      data: { status: 'canceled' },
+    });
+    if (changed.count !== 1) {
+      const current = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+      if (current.status === 'paid') throw AppError.conflict('To‘langan hisobni bekor qilib bo‘lmaydi');
+      res.json({ ...toInvoiceRow(current), message: 'Hisob allaqachon bekor qilingan' });
+      return;
+    }
+    const updated = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
     const released = await releaseInvoiceBonus(invoice.id);
 
     res.json({

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, BellRing, Gift, KeyRound, PackageSearch, ShieldCheck, Sparkles, TrendingUp } from '@/components/icons';
-import type { LoginResponse, TelegramAuthPayload } from '@savdoiq/shared';
+import { LOGIN_CODE_LENGTH, normalizeLoginCode, type LoginResponse, type TelegramAuthPayload } from '@savdoiq/shared';
 import { Button, Card, Segmented, toast } from '@/components/ui';
 import { registerNamespace, useT } from '@/i18n';
 import { ApiError, api } from '@/lib/api';
@@ -21,7 +21,7 @@ registerNamespace('auth', {
 });
 
 const REF_KEY = 'sp-ref';
-const CODE_LENGTH = 6;
+const CODE_LENGTH = LOGIN_CODE_LENGTH;
 
 type Method = 'telegram' | 'code';
 type Busy = 'telegram' | 'code' | 'demo' | null;
@@ -107,7 +107,7 @@ export default function Login() {
   // ── 2. Botdagi bir martalik kod ─────────────────────────────
   const submitCode = useCallback(
     async (raw: string) => {
-      const value = raw.replace(/\D/g, '');
+      const value = normalizeLoginCode(raw);
       if (value.length !== CODE_LENGTH) {
         setCodeInvalid(true);
         toast.error(t('err.codeLen'));
@@ -128,11 +128,11 @@ export default function Login() {
     [finish, refCode, t],
   );
 
-  // URL'da ?code=123456 bo'lsa — to'ldirib, darhol yuboramiz
+  // URL'da ?code=ABCD2345 bo'lsa — to'ldirib, darhol yuboramiz
   const autoSubmitted = useRef(false);
   useEffect(() => {
     if (autoSubmitted.current) return;
-    const fromUrl = (params.get('code') ?? '').replace(/\D/g, '').slice(0, CODE_LENGTH);
+    const fromUrl = normalizeLoginCode(params.get('code') ?? '').slice(0, CODE_LENGTH);
     if (fromUrl.length !== CODE_LENGTH) return;
     autoSubmitted.current = true;
     setMethod('code');
@@ -305,6 +305,7 @@ export default function Login() {
                       }}
                       onComplete={(v) => void submitCode(v)}
                       length={CODE_LENGTH}
+                      charset="alnum"
                       disabled={busy === 'code'}
                       invalid={codeInvalid}
                     />

@@ -2,15 +2,19 @@ import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'reac
 import { cn } from '@/lib/utils';
 
 /**
- * Bir martalik kod maydoni: har bir raqam alohida katakda.
+ * Bir martalik kod maydoni: har bir belgi alohida katakda.
  * Fokus avtomatik ko'chadi, nusxa qo'yish (paste) va klaviatura navigatsiyasi qo'llab-quvvatlanadi.
  * Qiymat ixcham satr ko'rinishida saqlanadi ("1234" — chapdan o'ngga to'ladi).
+ *
+ * `charset`: 'digits' — faqat raqam (standart); 'alnum' — lotin harfi va raqam,
+ * katta harfga o'tkaziladi ("abcd-efgh" nusxa qo'yilsa ham "ABCDEFGH" bo'ladi).
  */
 export function CodeInput({
   value,
   onChange,
   onComplete,
   length = 6,
+  charset = 'digits',
   disabled = false,
   autoFocus = false,
   invalid = false,
@@ -21,12 +25,16 @@ export function CodeInput({
   /** Barcha kataklar to'lganda chaqiriladi */
   onComplete?: (value: string) => void;
   length?: number;
+  charset?: 'digits' | 'alnum';
   disabled?: boolean;
   autoFocus?: boolean;
   invalid?: boolean;
   className?: string;
 }) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const alnum = charset === 'alnum';
+  /** Ruxsat etilmagan belgilarni tashlab yuboradi */
+  const keep = (s: string): string => (alnum ? s.toUpperCase().replace(/[^A-Z0-9]/g, '') : s.replace(/\D/g, ''));
 
   useEffect(() => {
     if (autoFocus) refs.current[0]?.focus();
@@ -39,7 +47,7 @@ export function CodeInput({
   };
 
   const commit = (next: string, focusIndex: number) => {
-    const clean = next.replace(/\D/g, '').slice(0, length);
+    const clean = keep(next).slice(0, length);
     onChange(clean);
     focusAt(focusIndex);
     if (clean.length === length) onComplete?.(clean);
@@ -54,7 +62,7 @@ export function CodeInput({
   };
 
   const handleInput = (index: number, raw: string) => {
-    const digits = raw.replace(/\D/g, '');
+    const digits = keep(raw);
     if (!digits) {
       commit(value.slice(0, index) + value.slice(index + 1), index);
       return;
@@ -88,7 +96,7 @@ export function CodeInput({
   };
 
   const handlePaste = (index: number, e: ClipboardEvent<HTMLInputElement>) => {
-    const digits = e.clipboardData.getData('text').replace(/\D/g, '');
+    const digits = keep(e.clipboardData.getData('text'));
     if (!digits) return;
     e.preventDefault();
     if (digits.length >= length) commit(digits.slice(0, length), length - 1);
@@ -112,9 +120,12 @@ export function CodeInput({
           onPaste={(e) => handlePaste(i, e)}
           onFocus={(e) => e.currentTarget.select()}
           disabled={disabled}
-          inputMode="numeric"
+          inputMode={alnum ? 'text' : 'numeric'}
+          autoCapitalize={alnum ? 'characters' : undefined}
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          pattern="[0-9]*"
+          pattern={alnum ? '[A-Za-z0-9]*' : '[0-9]*'}
           maxLength={length}
           aria-label={String(i + 1)}
           className={cn(

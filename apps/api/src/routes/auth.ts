@@ -28,6 +28,7 @@ import {
   botCodeSchema,
   featureAccess,
   getPlan,
+  normalizeLoginCode,
   resolvePlan,
   telegramAuthSchema,
   type AuthUser,
@@ -73,6 +74,34 @@ const loginLimiter = rateLimit({
       code: 'too_many_requests',
       message: 'Kirishga urinishlar juda ko‘p — bir daqiqadan so‘ng qayta urinib ko‘ring',
     },
+  },
+});
+
+/**
+ * Kod / havola bilan kirishda faqat MUVAFFAQIYATSIZ urinishlar sanaladi: bitta IP'dan
+ * 15 daqiqada 10 ta. Kodni terib topishni sekinlashtiradi (kodning o'zi ham endi
+ * 8 belgili — shared/constants.ts → LOGIN_CODE_LENGTH). To'g'ri kod kiritgan odamga
+ * bu chegara xalaqit bermaydi. `/otl` xatoda 302 qaytaradi, shuning uchun xato
+ * `res.locals.loginFailed` belgisi bilan ham bildiriladi.
+ */
+const codeFailLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode < 400 && res.locals.loginFailed !== true,
+  handler: (req, res, _next, options) => {
+    if (req.method === 'GET') {
+      res.redirect(`${webBase()}/login?error=too_many`);
+      return;
+    }
+    res.status(options.statusCode).json({
+      error: {
+        code: 'too_many_requests',
+        message: 'Noto‘g‘ri kod juda ko‘p kiritildi — 15 daqiqadan so‘ng qayta urinib ko‘ring',
+      },
+    });
   },
 });
 
@@ -504,9 +533,10 @@ async function userFromLoginCode(
 router.post(
   '/bot-code',
   loginLimiter,
+  codeFailLimiter,
   ah(async (req, res) => {
     const input = botCodeSchema.parse(req.body ?? {});
-    const code = input.code.trim();
+    const code = normalizeLoginCode(input.code);
 
     const record = await prisma.loginCode.findUnique({ where: { code } });
     if (!record || record.consumedAt || record.status !== 'pending') {
@@ -537,9 +567,11 @@ router.post(
 router.get(
   '/otl/:token',
   loginLimiter,
+  codeFailLimiter,
   ah(async (req, res) => {
-    const raw = String(req.params.token ?? '').trim();
+    const raw = normalizeLoginCode(String(req.params.token ?? ''));
     const fail = (reason: string): void => {
+      res.locals.loginFailed = true;
       res.redirect(`${webBase()}/login?error=${reason}`);
     };
 

@@ -39,13 +39,13 @@ registerNamespace('auth', {
       'Bot sozlamalarida boshqa domen ko‘rsatilgan, shuning uchun Telegram kirish ma’lumotini saytga qaytara olmaydi. Quyidagi bot kodi bilan kiring — u har doim ishlaydi.',
     'tg.noDomain': 'Telegram tugmasi domen ulangandan keyin ishlaydi',
     'tg.noDomainHint':
-      'Telegram xavfsizlik uchun haqiqiy domen talab qiladi — IP manzil bilan ishlamaydi. Hozircha “Bot kodi” orqali kiring: botda 🔑 “Saytga kirish” tugmasini bosing va 6 xonali kodni kiriting.',
+      'Telegram xavfsizlik uchun haqiqiy domen talab qiladi — IP manzil bilan ishlamaydi. Hozircha “Bot kodi” orqali kiring: botda 🔑 “Saytga kirish” tugmasini bosing va 8 belgili kodni kiriting.',
     'tg.missingHint': 'VITE_BOT_USERNAME o‘zgaruvchisi ko‘rsatilmagan. Hozircha bot kodi orqali kiring.',
     'tg.failed': 'Telegram tugmasini yuklab bo‘lmadi. Internetni tekshiring yoki bot kodi orqali kiring.',
     'tg.safe1': 'Parol so‘ralmaydi',
     'tg.safe2': 'Faqat ism va Telegram ID olinadi',
 
-    'code.hint': 'Botga /login yozing — u 6 xonali bir martalik kod yuboradi.',
+    'code.hint': 'Botga /login yozing — u 8 belgili bir martalik kod yuboradi.',
     'code.label': 'Bir martalik kod',
     'code.submit': 'Kirish',
     'code.openBot': 'Botni ochish',
@@ -62,7 +62,7 @@ registerNamespace('auth', {
 
     'toast.welcome': 'Xush kelibsiz!',
     'toast.error': 'Kirishda xatolik',
-    'err.codeLen': '6 xonali kodni to‘liq kiriting',
+    'err.codeLen': '8 belgili kodni to‘liq kiriting',
     'err.demo': 'Demo rejim hozircha o‘chirilgan',
 
     'cb.title': 'Kirish tasdiqlanmoqda',
@@ -101,13 +101,13 @@ registerNamespace('auth', {
       'В настройках бота указан другой домен, поэтому Telegram не может вернуть данные входа на сайт. Войдите по коду из бота — он работает всегда.',
     'tg.noDomain': 'Кнопка Telegram заработает после подключения домена',
     'tg.noDomainHint':
-      'Telegram требует настоящий домен — с IP-адресом вход через виджет не работает. Пока войдите через «Код бота»: нажмите в боте 🔑 «Вход на сайт» и введите 6-значный код.',
+      'Telegram требует настоящий домен — с IP-адресом вход через виджет не работает. Пока войдите через «Код бота»: нажмите в боте 🔑 «Вход на сайт» и введите код из 8 символов.',
     'tg.missingHint': 'Переменная VITE_BOT_USERNAME не задана. Пока войдите по коду из бота.',
     'tg.failed': 'Не удалось загрузить кнопку Telegram. Проверьте интернет или войдите по коду.',
     'tg.safe1': 'Пароль не спрашиваем',
     'tg.safe2': 'Берём только имя и Telegram ID',
 
-    'code.hint': 'Отправьте боту /login — он пришлёт 6-значный одноразовый код.',
+    'code.hint': 'Отправьте боту /login — он пришлёт одноразовый код из 8 символов.',
     'code.label': 'Одноразовый код',
     'code.submit': 'Войти',
     'code.openBot': 'Открыть бота',
@@ -124,7 +124,7 @@ registerNamespace('auth', {
 
     'toast.welcome': 'Добро пожаловать!',
     'toast.error': 'Не удалось войти',
-    'err.codeLen': 'Введите все 6 цифр кода',
+    'err.codeLen': 'Введите все 8 символов кода',
     'err.demo': 'Демо-режим сейчас отключён',
 
     'cb.title': 'Подтверждаем вход',
@@ -161,13 +161,13 @@ registerNamespace('auth', {
       'The bot is configured for a different domain, so Telegram cannot return your sign-in data. Use the bot code below — it always works.',
     'tg.noDomain': 'The Telegram button works once a domain is connected',
     'tg.noDomainHint':
-      'Telegram requires a real domain — the widget cannot run on a bare IP address. For now use “Bot code”: tap 🔑 “Log in to the site” in the bot and enter the 6-digit code.',
+      'Telegram requires a real domain — the widget cannot run on a bare IP address. For now use “Bot code”: tap 🔑 “Log in to the site” in the bot and enter the 8-character code.',
     'tg.missingHint': 'VITE_BOT_USERNAME is not set. Use the bot code for now.',
     'tg.failed': 'The Telegram button could not load. Check your connection or use the bot code.',
     'tg.safe1': 'No password is requested',
     'tg.safe2': 'Only your name and Telegram ID are used',
 
-    'code.hint': 'Send /login to the bot — it replies with a 6-digit one-time code.',
+    'code.hint': 'Send /login to the bot — it replies with an 8-character one-time code.',
     'code.label': 'One-time code',
     'code.submit': 'Sign in',
     'code.openBot': 'Open the bot',
@@ -184,7 +184,7 @@ registerNamespace('auth', {
 
     'toast.welcome': 'Welcome!',
     'toast.error': 'Sign-in failed',
-    'err.codeLen': 'Enter all 6 digits of the code',
+    'err.codeLen': 'Enter all 8 characters of the code',
     'err.demo': 'Demo mode is currently disabled',
 
     'cb.title': 'Confirming your sign-in',

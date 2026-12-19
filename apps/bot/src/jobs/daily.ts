@@ -3,9 +3,18 @@
  * foydalanuvchilarga kechagi natijalarni yuboradi.
  *
  * `cron` paketi yo'q, shuning uchun oddiy `setInterval` bilan har daqiqada tekshiramiz.
- * Takroran yuborilmasligi uchun yuborilgan kun `AuditLog` da belgilanadi — bot qayta
- * ishga tushsa ham xabar ikki marta ketmaydi.
+ *
+ * Takrorlanishdan himoya (ilgari kun belgisi yuborib BO'LGANDAN keyin yozilardi va
+ * qayta kirishdan himoya yo'q edi: yuborish bir daqiqadan oshsa, keyingi daqiqadagi
+ * tekshiruv ikkinchi marta boshlab, hamma foydalanuvchiga hisobotni ikki marta
+ * yuborardi; bot ikki nusxada ishlasa ham shunday):
+ *  • `running` — shu jarayonda bir vaqtda bitta yurish;
+ *  • kun yuborishdan OLDIN `AuditLog` da atomik band qilinadi — yozuv id'si kundan
+ *    hisoblanadi, ikkinchi nusxa uni yarata olmaydi (P2002). Jarayon yarim yo'lda
+ *    qulasa, o'sha kuni qolganlarga hisobot bormaydi — ikki marta borgandan ko'ra
+ *    shu afzal (API dayjesti ham shu naqshda: services/digest.ts → claim).
  */
+import { createHash } from 'node:crypto';
 import type { Bot } from 'grammy';
 import { asMemberView, hasFeature, resolvePlan, viewSeesMoney } from '@savdoiq/shared';
 import { prisma } from '../lib/db.js';
@@ -43,6 +52,8 @@ const LOCKED_OFFER_DAYS = new Set([1, 3, 7, 14, 30]);
 
 /** Xotiradagi belgi — bazaga ortiqcha so'rov bo'lmasligi uchun */
 let lastRunDay: string | null = null;
+/** Qayta kirishdan himoya: oldingi yurish tugamaguncha yangisi boshlanmaydi */
+let running = false;
 
 interface DailyStats {
   sent: number;
@@ -65,13 +76,35 @@ function daysBetweenKeys(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 }
 
-/** Shu kun uchun hisobot allaqachon yuborilganmi */
+/** Shu kun uchun hisobot allaqachon yuborilganmi (yoki boshqa nusxa band qilganmi) */
 async function alreadySent(dayKey: string): Promise<boolean> {
   const row = await prisma.auditLog.findFirst({
     where: { action: AUDIT_ACTION, entityId: dayKey },
     select: { id: true },
   });
   return Boolean(row);
+}
+
+/** Band qilish yozuvining id'si — kundan hisoblanadi, shuning uchun bir kunga bittadan ortiq bo'lmaydi */
+function dayClaimId(dayKey: string): string {
+  return `bd_${createHash('sha256').update(`${AUDIT_ACTION}|${dayKey}`).digest('hex').slice(0, 32)}`;
+}
+
+const isUniqueViolation = (err: unknown): boolean => (err as { code?: string } | null)?.code === 'P2002';
+
+/** Kunni band qiladi; boshqa nusxa allaqachon band qilgan bo'lsa — null */
+async function claimDay(dayKey: string): Promise<string | null> {
+  const id = dayClaimId(dayKey);
+  try {
+    await prisma.auditLog.create({
+      data: { id, action: AUDIT_ACTION, entity: 'bot', entityId: dayKey, meta: JSON.stringify({ status: 'claimed' }) },
+      select: { id: true },
+    });
+    return id;
+  } catch (err) {
+    if (isUniqueViolation(err)) return null;
+    throw err;
+  }
 }
 
 /**
@@ -191,33 +224,39 @@ export async function runDailyReports(bot: Bot<BotContext>, now = new Date()): P
 
 /** Har daqiqalik tekshiruv */
 async function tick(bot: Bot<BotContext>): Promise<void> {
+  if (running) return;
   const now = new Date();
   if (localHour(now) < env.dailyReportHour) return;
 
   const dayKey = localDateKey(now);
   if (lastRunDay === dayKey) return;
 
-  if (await alreadySent(dayKey)) {
+  running = true;
+  try {
+    // Eski (band qilish naqshidan oldingi) yozuvlar ham hisobga olinadi
+    if (await alreadySent(dayKey)) {
+      lastRunDay = dayKey;
+      return;
+    }
+
+    const claimId = await claimDay(dayKey);
     lastRunDay = dayKey;
-    return;
+    if (!claimId) return; // boshqa nusxa shu kunni oldi
+
+    const stats = await runDailyReports(bot, now);
+
+    await prisma.auditLog.update({
+      where: { id: claimId },
+      data: { meta: JSON.stringify({ status: 'done', ...stats }) },
+    });
+
+    // eslint-disable-next-line no-console
+    console.log(
+      `[bot] kunlik hisobot ${dayKey}: yuborildi ${stats.sent}, tarif taklifi ${stats.offers}, xato ${stats.failed}`,
+    );
+  } finally {
+    running = false;
   }
-
-  const stats = await runDailyReports(bot, now);
-  lastRunDay = dayKey;
-
-  await prisma.auditLog.create({
-    data: {
-      action: AUDIT_ACTION,
-      entity: 'bot',
-      entityId: dayKey,
-      meta: JSON.stringify(stats),
-    },
-  });
-
-  // eslint-disable-next-line no-console
-  console.log(
-    `[bot] kunlik hisobot ${dayKey}: yuborildi ${stats.sent}, tarif taklifi ${stats.offers}, xato ${stats.failed}`,
-  );
 }
 
 /** Kunlik hisobot jarayonini ishga tushiradi */

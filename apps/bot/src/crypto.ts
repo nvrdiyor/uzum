@@ -4,6 +4,7 @@
  * o'zgartirilmasligi kerak: bot shifrlagan kalitni API deshifrlay olishi SHART.
  */
 import crypto from 'node:crypto';
+import { LOGIN_CODE_ALPHABET, LOGIN_CODE_LENGTH } from '@savdoiq/shared';
 import { env } from './lib/env.js';
 
 const ALGO = 'aes-256-gcm';
@@ -34,11 +35,12 @@ export function decryptSecret(payload: string): string {
   return dec.toString('utf8');
 }
 
-/** Botdagi kod: 6 raqamli, o'qish uchun qulay */
-export function randomCode(len = 6): string {
-  const digits = '0123456789';
+/** Saytga kirish kodi: LOGIN_CODE_LENGTH belgi LOGIN_CODE_ALPHABET dan (shared/constants.ts) */
+export function randomLoginCode(): string {
   let out = '';
-  for (let i = 0; i < len; i += 1) out += digits[crypto.randomInt(0, digits.length)];
+  for (let i = 0; i < LOGIN_CODE_LENGTH; i += 1) {
+    out += LOGIN_CODE_ALPHABET[crypto.randomInt(0, LOGIN_CODE_ALPHABET.length)];
+  }
   return out;
 }
 

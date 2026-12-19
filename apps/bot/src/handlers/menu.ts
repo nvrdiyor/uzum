@@ -116,7 +116,7 @@ export async function showLogin(ctx: BotContext): Promise<void> {
   const text = [
     t(ctx, 'login_title'),
     '',
-    t(ctx, 'login_code', { code: ticket.code }),
+    t(ctx, 'login_code', { code: ticket.display }),
     t(ctx, 'login_hint'),
   ].join('\n');
 

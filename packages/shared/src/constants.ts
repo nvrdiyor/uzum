@@ -201,6 +201,20 @@ export const STOCK_THRESHOLDS = {
 export const SESSION_DAYS = 30;
 export const LOGIN_CODE_TTL_MINUTES = 10;
 
+/**
+ * Saytga kirish kodi (botdagi /login): 8 belgi, 32 belgili alifbodan — ~10^12 variant.
+ * Ilgari 6 raqam (10^6) edi: IP bo'yicha cheklovga qaramay ko'p manzildan terib
+ * chiqib, shu daqiqalarda kod so'ragan BOSHQA foydalanuvchining sessiyasini olish
+ * mumkin edi. Alifboda chalkashadigan belgilar (O/0, I/1) yo'q — kod qo'lda teriladi.
+ */
+export const LOGIN_CODE_LENGTH = 8;
+export const LOGIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Kiritilgan kodni solishtirish shakliga keltiradi: katta harf, bo'shliq va chiziqchasiz ("abcd-efgh" → "ABCDEFGH") */
+export function normalizeLoginCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 // ─────────────────────────── To'lov jadvali ───────────────────────────
 
 /*

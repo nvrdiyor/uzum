@@ -144,7 +144,7 @@ cd /opt/savdoiq && npm run build && pm2 restart savdoiq-api savdoiq-bot
 **3.** Telegram'da: [@BotFather](https://t.me/BotFather) → `/setdomain` → botni tanlang → `https://savdoiq.uz`
 
 > Shundan keyin saytdagi **"Telegram orqali kirish"** tugmasi ham ishlay boshlaydi.
-> Domensiz (IP bilan) faqat **botdagi 6 xonali kod** orqali kirish ishlaydi.
+> Domensiz (IP bilan) faqat **botdagi 8 belgili kod** orqali kirish ishlaydi.
 
 ---
 
