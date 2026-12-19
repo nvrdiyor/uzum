@@ -1252,6 +1252,21 @@ Do‘kon: ${storeTitle}`,
 }
 
 /**
+ * Xabardagi "SKU: …" qatori (oxirida yangi qator bilan) yoki bo'sh satr.
+ * Bitta SKU — faqat kodi (donasi keyingi qatorda); bir nechta — har biri
+ * donasi bilan, ko'pi bilan 3 tasi. Kod mahsulot nomining o'zi bo'lsa
+ * (nom kelmagan), takrorlanmaydi.
+ */
+function skuLine(skus: { code: string; qty: number }[], title: string): string {
+  const list = skus.filter((s) => s.code !== title);
+  if (list.length === 0) return '';
+  if (skus.length === 1) return `SKU: ${list[0].code}\n`;
+  const shown = list.slice(0, 3).map((s) => `${s.code} × ${s.qty}`).join(', ');
+  const rest = list.length > 3 ? ` va yana ${list.length - 3} ta` : '';
+  return `SKU: ${shown}${rest}\n`;
+}
+
+/**
  * Yangi sotuv haqida kompaniya egalariga xabar.
  *
  * Spamdan himoya to'rt qatlamli:
@@ -1288,7 +1303,7 @@ async function notifyNewSales(
       type: 'success',
       requireFlag: 'notifyOrders',
       title: `Sotildi: ${sale.title}`,
-      body: `${sale.qty} dona · ${formatMoney(sale.amount, 'uz')}${more}
+      body: `${skuLine(sale.skus, sale.title)}${sale.qty} dona · ${formatMoney(sale.amount, 'uz')}${more}
 Buyurtma vaqti: ${when}
 Do‘kon: ${storeTitle} · №${sale.uzumOrderId}`,
       link: `/sales?order=${encodeURIComponent(sale.uzumOrderId)}`,
@@ -1365,6 +1380,7 @@ async function notifyOrderChanges(
 
   for (const change of single) {
     const money = change.amount > 0 ? ` · ${formatMoney(change.amount, 'uz')}` : '';
+    const sku = change.sku ? skuLine([{ code: change.sku, qty: change.qty }], change.title) : '';
     if (change.kind === 'missing') {
       const unit = change.skuId ? (comps.get(change.skuId)?.unit ?? 0) : 0;
       const comp = unit > 0 ? `, taxminan ${formatMoney(unit * change.qty, 'uz')}` : '';
@@ -1376,7 +1392,7 @@ async function notifyOrderChanges(
       await notifyCompanyOwners(run.companyId, {
         type: 'warning',
         title: `Uzum yo‘qotdi: ${change.title}`,
-        body: `${change.qty} dona${money}
+        body: `${sku}${change.qty} dona${money}
 Sabab: buyurtmada tovar bo‘lmagan${change.cause ? ` (${change.cause})` : ''}
 Tovar omborga qaytmaydi — Uzum kompensatsiya to‘lashi kerak (da’vo bilan)${comp}
 Do‘kon: ${storeTitle} · №${change.uzumOrderId}`,
@@ -1396,7 +1412,7 @@ Do‘kon: ${storeTitle} · №${change.uzumOrderId}`,
       type: 'warning',
       requireFlag: 'notifyOrders',
       title: `${returned ? 'Qaytarildi' : 'Bekor qilindi'}: ${change.title}`,
-      body: `${change.qty} dona${money}${cause}
+      body: `${sku}${change.qty} dona${money}${cause}
 Do‘kon: ${storeTitle} · №${change.uzumOrderId}`,
       link: `/returns?kind=${change.kind}`,
       buttonText: returned ? 'Qaytarishlarni ko‘rish' : 'Bekor qilishlarni ko‘rish',

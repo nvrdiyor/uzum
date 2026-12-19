@@ -37,6 +37,7 @@ import type {
   UzumInvoice,
   UzumLoss,
   UzumOrder,
+  UzumOrderItem,
   UzumProduct,
   UzumReturn,
   UzumReview,
@@ -621,6 +622,12 @@ export interface NewSaleNotice {
   positions: number;
   qty: number;
   amount: number;
+  /**
+   * Sotilgan SKU'lar: sotuvchi kodi (masalan LOOTBOX-SWITCHMX-ЧЕРН-30PCS) va donasi.
+   * Mahsulot nomi hamma variantlarda bir xil — qaysi rang yoki o'lcham sotilgani
+   * faqat shu koddan ko'rinadi (2026-12-19, egasi: "qaysi SKU sotilganini ko'rsat").
+   */
+  skus: { code: string; qty: number }[];
 }
 
 /**
@@ -640,6 +647,8 @@ export interface OrderChangeNotice {
   uzumOrderId: string;
   /** Bizdagi SKU (kompensatsiya taxmini va yo'qotish xabari bilan bog'lash uchun) */
   skuId: string | null;
+  /** Sotuvchi SKU kodi — xabarda qaysi variant bekor bo'lgani ko'rinsin */
+  sku: string | null;
   title: string;
   /** Shu sinxronda bekor bo'lgan yoki qaytgan dona */
   qty: number;
@@ -727,6 +736,10 @@ export async function upsertOrders(
 
   const taxRate = Number.isFinite(options.taxRate ?? NaN) ? (options.taxRate as number) : DEFAULTS.taxPct;
   const refs = await getSkuRefs(storeId);
+  /** Pozitsiyaning katalogdagi SKU'si (2-o'tishdagi bilan bir xil qoida) */
+  const refOf = (it: UzumOrderItem) => refs.get(String(it.skuId)) ?? (it.skuCode ? refs.get(it.skuCode) : undefined);
+  /** Sotuvchi SKU kodi: katalogdagi kod, katalogda bo'lmasa Uzum bergan kod */
+  const skuCodeOf = (it: UzumOrderItem): string | null => refOf(it)?.sku ?? text(it.skuCode);
   const seen = new Set<string>();
   /** Shu importda ko'rilgan o'zgarishlar uchun yagona vaqt belgisi */
   const seenAt = new Date();
@@ -816,7 +829,7 @@ export async function upsertOrders(
       // 2-o'tish: pozitsiya moliyasi
       lines.forEach((line, index) => {
         const { it, qty, sellPrice, revenue } = line;
-        const ref = refs.get(String(it.skuId)) ?? (it.skuCode ? refs.get(it.skuCode) : undefined);
+        const ref = refOf(it);
 
         const logistics =
           it.logistics !== undefined
@@ -937,6 +950,7 @@ export async function upsertOrders(
                       : 'returned',
               uzumOrderId,
               skuId: ref?.id ?? null,
+              sku: ref?.sku ?? text(it.skuCode),
               title: text(it.title) ?? text(it.skuCode) ?? ref?.sku ?? 'Mahsulot',
               qty: gone,
               amount: round(sellPrice * gone),
@@ -1030,6 +1044,12 @@ export async function upsertOrders(
           res.newSalesTotal += 1;
           if (res.newSales.length < NEW_SALES_CAP) {
             const first = lines[0];
+            // Sotilgan (donasi bor) pozitsiyalarning SKU kodlari, bir xil kod qo'shiladi
+            const skus = new Map<string, number>();
+            for (const l of lines) {
+              const code = l.qty > 0 ? skuCodeOf(l.it) : null;
+              if (code) skus.set(code, (skus.get(code) ?? 0) + l.qty);
+            }
             res.newSales.push({
               uzumOrderId,
               orderedAt,
@@ -1041,6 +1061,7 @@ export async function upsertOrders(
               positions: lines.length,
               qty: sumQty,
               amount: data.totalAmount,
+              skus: [...skus].map(([code, qty]) => ({ code, qty })),
             });
           }
         }
