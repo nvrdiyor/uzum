@@ -3,8 +3,7 @@
 **Uzum Market sotuvchilari uchun analitika platformasi** — Telegram bot orqali ro'yxatdan o'tish,
 Uzum seller API kaliti bilan avtomatik sinxronizatsiya va to'liq savdo tahlili.
 
-> sellerman.io kabi funksional, lekin o'z dizayni (grafit + mint), o'z tarif tizimi va
-> ochiq, kengaytiriladigan arxitekturasi bilan.
+> O'z dizayni (grafit + mint), o'z tarif tizimi va ochiq, kengaytiriladigan arxitekturasi bilan.
 
 ---
 
@@ -13,7 +12,8 @@ Uzum seller API kaliti bilan avtomatik sinxronizatsiya va to'liq savdo tahlili.
 | Bo'lim | Tavsif |
 | --- | --- |
 | **Boshqaruv paneli** | Tushum, sof foyda, marja, ROI, o'rtacha chek — oldingi davr bilan taqqoslab; avtomatik xulosalar (insights) |
-| **Sotuv tahlili** | Soatlik taqsimot, buyurtmalar jadvali, shahar/kun/yetkazish turi kesimlari |
+| **Sotuv tahlili** | Soatlik taqsimot, buyurtmalar jadvali, shahar/kun/yetkazish turi kesimlari. Buyurtmalar Uzum kabi sanaladi: xariddagi har bir mahsulot alohida |
+| **O'zim sotib oldim** | Sotuvchining o'z xaridini belgilash: buyurtmalar soniga kiradi, foyda va marjaga kirmaydi |
 | **Sotuv va qoldiq** | Sotuv + qoldiq bir jadvalda, "necha kunga yetadi", oylik potentsial |
 | **Mahsulotlar** | Kartochka/jadval ko'rinishi, ROI, marja, xarid foizi, SKU tafsilotlari |
 | **ABC / XYZ** | Pareto tahlili, 3×3 matritsa, guruhlar bo'yicha tushum ulushi |
@@ -28,6 +28,7 @@ Uzum seller API kaliti bilan avtomatik sinxronizatsiya va to'liq savdo tahlili.
 | **Sharhlar** | Reyting taqsimoti, shablonlar bilan javob, ommaviy avto-javob |
 | **Tariflar / Referal** | Obuna, to'lov, hamkorlik dasturi (20%) |
 | **Telegram bot** | Ro'yxatdan o'tish, API kalit, kunlik hisobot, saytga kirish kodi |
+| **Telefonga push xabar** | Sotuv, bekor qilish va qaytarish haqida ekran tepasidan ovozli xabar (Web Push, Android ilovada o'z ovozi bilan) |
 
 Uch til: **o'zbek / rus / ingliz**. Yorug' va qorong'i mavzu.
 
@@ -37,10 +38,9 @@ Uch til: **o'zbek / rus / ingliz**. Yorug' va qorong'i mavzu.
 
 | Tarif | Narx (UZS/oy) | Do'kon | Uzum kabinet | Izoh |
 | --- | --- | --- | --- | --- |
-| **Sinov** | 0 — **7 kun** | 1 | 1 | Ilg'or bo'limlar faqat ko'rish uchun |
-| **Standart** | 200 000 | 3 | 3 | Barcha hisobotlar to'liq |
-| **Biznes** | 400 000 | 5 | 5 | Tezroq sinxron, ko'proq jamoa |
-| **VIP** | 600 000 | 10 | ∞ | API kirish, ustuvor qo'llab-quvvatlash |
+| **Sinov** | 0 — **7 kun** | 1 | 1 | Ilg'or bo'limlar faqat ko'rish uchun, sinxron har 60 daqiqada |
+| **Standart** | 200 000 | 3 | 3 | Yakka sotuvchi va kichik jamoalar uchun, sinxron har 30 daqiqada |
+| **VIP** | 400 000 | 10 | ∞ | Cheksiz kabinet, API va shaxsiy menejer |
 
 Narx va imkoniyatlar bitta joyda: [`packages/shared/src/plans.ts`](packages/shared/src/plans.ts).
 
@@ -55,7 +55,7 @@ npm run db:seed    # namunaviy ma'lumot (ixtiyoriy, lekin tavsiya etiladi)
 npm run dev        # sayt :5173, API :4000, bot (token bo'lsa)
 ```
 
-Sayt: <http://localhost:5173> · API: <http://localhost:4000/api/v1/health>
+Sayt: <http://localhost:5173> · API: <http://localhost:4000/api/v1> · Holat: <http://localhost:4000/health>
 
 Telegram bot tokeni bo'lmasa ham sayt to'liq ishlaydi: `/login` sahifasida **Demo rejim** tugmasi
 seed qilingan kompaniyaga kiritadi.
@@ -135,7 +135,7 @@ Qolgan vaqt oldingi sinxronlarning haqiqiy davomiyligidan hisoblanadi.
 | `npm run setup` | Boshlang'ich sozlash |
 | `npm run db:seed` | Namunaviy ma'lumot |
 | `npm run db:studio` | Prisma Studio (baza ko'rinishi) |
-| `npm run db:use-postgres` | PostgreSQL'ga o'tish |
+| `npm run db:use-postgres` / `db:use-sqlite` | PostgreSQL'ga / SQLite'ga o'tish |
 | `npm run typecheck` | TypeScript tekshiruvi |
 
 > **Windows eslatmasi:** `npm run build` ni `npm run dev` ishlab turganda bajarmang —
@@ -151,8 +151,8 @@ packages/
   db/       Prisma sxemasi (SQLite ↔ PostgreSQL) va klient
 apps/
   api/      Express REST API + sinxronizatsiya ishchisi
-            ├ routes/    19 ta modul (/api/v1/...)
-            ├ services/  common (yig'ish), sync, importer, notify
+            ├ routes/    35 ta modul (/api/v1/...)
+            ├ services/  common (yig'ish), sync, importer, notify, web-push
             ├ uzum/      adapter: live + demo klient
             └ worker/    fon jarayoni
   bot/      Telegram bot (grammY)
@@ -162,7 +162,7 @@ apps/
 Xavfsizlik: sessiya tokenlari HMAC-hash bilan saqlanadi, API kalitlar AES-256-GCM bilan shifrlanadi,
 barcha marshrutlarda rol va tarif tekshiruvi, rate limiting.
 
-Batafsil: [`docs/SIZ-TOLDIRASIZ.md`](docs/SIZ-TOLDIRASIZ.md) · [`docs/UZUM-API.md`](docs/UZUM-API.md) · [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/AGENT-CONTEXT.md`](docs/AGENT-CONTEXT.md)
+Batafsil: [`docs/SIZ-TOLDIRASIZ.md`](docs/SIZ-TOLDIRASIZ.md) · [`docs/UZUM-API.md`](docs/UZUM-API.md) · [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/SERVER.md`](docs/SERVER.md) · [`docs/AGENT-CONTEXT.md`](docs/AGENT-CONTEXT.md)
 
 ---
 
@@ -174,6 +174,7 @@ Batafsil: [`docs/SIZ-TOLDIRASIZ.md`](docs/SIZ-TOLDIRASIZ.md) · [`docs/UZUM-API.
 2. `UZUM_MODE=live` va `docs/UZUM-API.md` bo'yicha endpointlarni tasdiqlash.
 3. To'lov tizimlari: `PAYME_*` / `CLICK_*` kalitlari (yoki qo'lda tasdiqlash rejimida qolish).
 4. PostgreSQL va domen: `npm run db:use-postgres`, `WEB_URL`/`API_URL` ni yangilash.
+5. Telefonga push xabar: `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` (`.env.example` ga qarang).
 
 ---
 

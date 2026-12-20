@@ -1,20 +1,20 @@
 # Serverni boshqarish — SavdoIQ
 
-**Server:** `151.243.182.227` (Ubuntu 24.04) · **Papka:** `/opt/savdoiq` · **Sayt:** <https://savdoiq.uz>
+**Server:** `<SERVER_IP>` (Ubuntu 24.04) · **Papka:** `/opt/savdoiq` · **Sayt:** <https://savdoiq.uz>
+
+> Bu fayl ochiq repoda turadi — server IP manzili, admin ID'lar, parollar va kalitlar bu yerga
+> **yozilmaydi**. Haqiqiy qiymatlar bilan to'liq nusxa egasining kompyuterida, repodan tashqarida.
 
 ---
 
 ## Serverga kirish
 
 ```bash
-ssh -i ~/.ssh/savdoiq_deploy root@151.243.182.227
+ssh -i ~/.ssh/<kalit_fayli> root@<SERVER_IP>
 ```
 
-Yoki parol bilan (kalit ishlamasa):
-
-```bash
-ssh root@151.243.182.227
-```
+Parol bilan kirish yopilgan — faqat SSH kalit bilan. Kalit yo'qolsa, hosting provayder
+panelidagi konsol orqali kiriladi.
 
 ---
 
@@ -41,14 +41,14 @@ Kompyuteringizda o'zgarish qilib, GitHub'ga yuklaganingizdan keyin serverda:
 cd /opt/savdoiq && git pull && npm install && npm run build && pm2 restart savdoiq-api savdoiq-bot
 ```
 
-Yoki bitta buyruq bilan (skript hamma narsani o'zi qiladi):
+Yoki bitta buyruq bilan (pull, kerak bo'lsa `npm install`, baza sxemasi, build, pm2 restart):
 
 ```bash
-bash /root/setup-server.sh
+cd /opt/savdoiq && bash deploy/update.sh
 ```
 
-> Skript idempotent: `.env` dagi `SESSION_SECRET` va `ENCRYPTION_KEY` saqlanib qoladi,
-> ma'lumotlar bazasi o'chirilmaydi.
+> Yangi serverni noldan sozlash: `deploy/setup-server.sh`. Skript idempotent: `.env` dagi
+> `SESSION_SECRET` va `ENCRYPTION_KEY` saqlanib qoladi, ma'lumotlar bazasi o'chirilmaydi.
 
 ---
 
@@ -75,7 +75,7 @@ pm2 restart savdoiq-api savdoiq-bot
 
 ### Admin qo'shish
 
-`.env` da vergul bilan: `TELEGRAM_ADMIN_IDS=7173535158,123456789`
+`.env` da vergul bilan: `TELEGRAM_ADMIN_IDS=111111111,222222222`
 Telegram ID'ni botda `/id` buyrug'i ko'rsatadi.
 
 ### Haqiqiy Uzum ma'lumotlariga o'tish
@@ -97,15 +97,28 @@ passwd
 
 ### 2. Parol bilan kirishni yopish (kalit ishlagach)
 
+Ubuntu'da `sshd_config.d/` dagi fayllar asosiy sozlamadan ustun turadi (birinchi qiymat yutadi),
+shuning uchun alohida fayl eng oldinda bo'lishi kerak:
+
 ```bash
-sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-systemctl restart ssh
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
+  > /etc/ssh/sshd_config.d/00-savdoiq-hardening.conf
+sshd -t && systemctl reload ssh
+sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # no / prohibit-password
 ```
 
 > Buni qilishdan oldin **albatta** kalit bilan kira olishingizni tekshiring —
-> aks holda serverga faqat provayder (HOSTKEY) panelidagi konsol orqali kirasiz.
+> aks holda serverga faqat provayder panelidagi konsol orqali kirasiz.
 
-### 3. Maxfiy kalitlar
+### 3. SSH'ni parol tanlashdan himoyalash (fail2ban)
+
+```bash
+apt install -y fail2ban
+systemctl enable --now fail2ban
+fail2ban-client status sshd
+```
+
+### 4. Maxfiy kalitlar
 
 `.env` dagi `ENCRYPTION_KEY` ni **hech qachon o'zgartirmang** — u bilan foydalanuvchilarning
 Uzum API kalitlari shifrlangan. O'zgarsa, hammasi qaytadan ulanishi kerak bo'ladi.
@@ -122,7 +135,7 @@ grep -E 'SESSION_SECRET|ENCRYPTION_KEY' /opt/savdoiq/.env
 
 Domen olganingizdan keyin (masalan `savdoiq.uz`):
 
-**1.** Domen sozlamalarida A-yozuv qo'shing: `@` → `151.243.182.227` va `www` → `151.243.182.227`
+**1.** Domen sozlamalarida A-yozuv qo'shing: `@` → `<SERVER_IP>` va `www` → `<SERVER_IP>`
 
 **2.** Serverda:
 
