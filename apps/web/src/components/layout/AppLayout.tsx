@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Sidebar, SidebarContent } from './Sidebar';
 import { Topbar } from './Topbar';
+import { BottomTabs } from './BottomTabs';
 import { useUi } from '@/store/ui';
 import { SkeletonRows } from '@/components/ui';
 import { SyncBanner } from './SyncBanner';
@@ -66,6 +67,8 @@ export function AppLayout() {
     <div className="min-h-screen bg-bg">
       <Sidebar />
       <MobileNav />
+      {/* Telefonda pastki menyu — eng ko'p ochiladigan bo'limlar bir bosishda */}
+      <BottomTabs />
       {/* "Sahifaga o‘tish" oynasi (Ctrl K) — faqat kirgan foydalanuvchi qobig‘ida */}
       <PaletteHost />
       {/*
@@ -81,7 +84,7 @@ export function AppLayout() {
         <div className="lg:pl-[var(--pl)]" style={{ ['--pl' as string]: rail ? 'var(--sq-rail)' : 'var(--sq-sidebar)' }}>
           <Topbar />
           <SyncBanner />
-          <main className="mx-auto w-full max-w-[1600px] px-4 pb-16 pt-5 sm:px-6">
+          <main className="mx-auto w-full max-w-[1600px] px-4 pb-[calc(var(--sq-tabbar)+4rem)] pt-5 sm:px-6">
             {/*
               key AYNAN Suspense'da turishi shart.
               Ilgari u ichkaridagi motion.div da edi: chegara qayta yaratilmasdi,

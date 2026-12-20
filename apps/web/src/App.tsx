@@ -36,6 +36,7 @@ function SalesStockRedirect() {
 
 const Onboarding = lazyPage(() => import('@/pages/Onboarding'), '/onboarding');
 const Dashboard = lazyPage(() => import('@/pages/Dashboard'), '/dashboard');
+const YearReview = lazyPage(() => import('@/pages/YearReview'), '/dashboard/year');
 const Sales = lazyPage(() => import('@/pages/Sales'), '/sales');
 const Funnel = lazyPage(() => import('@/pages/Funnel'), '/funnel');
 const Promos = lazyPage(() => import('@/pages/Promos'), '/promos');
@@ -193,6 +194,7 @@ export default function App() {
             <Route path="/onboarding" element={<Onboarding />} />
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/dashboard/year" element={<YearReview />} />
               <Route path="/sales" element={<Sales />} />
               <Route path="/funnel" element={<Funnel />} />
               <Route path="/sales-stock" element={<SalesStockRedirect />} />

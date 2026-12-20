@@ -12,6 +12,8 @@ Uzum seller API kaliti bilan avtomatik sinxronizatsiya va to'liq savdo tahlili.
 | Bo'lim | Tavsif |
 | --- | --- |
 | **Boshqaruv paneli** | Tushum, sof foyda, marja, ROI, o'rtacha chek — oldingi davr bilan taqqoslab; avtomatik xulosalar (insights) |
+| **Bugun, jonli** | Bugungi buyurtma va tushum kechaning aynan shu vaqti bilan, soatlar bo'yicha; rekord kungacha qancha qolgani va oxirgi xaridlar tasmasi |
+| **Yil yakunlari** | Yil bitta sahifada: oylar, eng yaxshi kun va oy, ketma-ket sotuv, yil yulduzi mahsulot, shaharlar, sotuv soatlari; ulashish |
 | **Sotuv tahlili** | Soatlik taqsimot, buyurtmalar jadvali, shahar/kun/yetkazish turi kesimlari. Buyurtmalar Uzum kabi sanaladi: xariddagi har bir mahsulot alohida |
 | **O'zim sotib oldim** | Sotuvchining o'z xaridini belgilash: buyurtmalar soniga kiradi, foyda va marjaga kirmaydi |
 | **Sotuv va qoldiq** | Sotuv + qoldiq bir jadvalda, "necha kunga yetadi", oylik potentsial |
@@ -30,7 +32,7 @@ Uzum seller API kaliti bilan avtomatik sinxronizatsiya va to'liq savdo tahlili.
 | **Telegram bot** | Ro'yxatdan o'tish, API kalit, kunlik hisobot, saytga kirish kodi |
 | **Telefonga push xabar** | Sotuv, bekor qilish va qaytarish haqida ekran tepasidan ovozli xabar (Web Push, Android ilovada o'z ovozi bilan) |
 
-Uch til: **o'zbek / rus / ingliz**. Yorug' va qorong'i mavzu.
+Uch til: **o'zbek / rus / ingliz**. Yorug' va qorong'i mavzu. Telefonda ilovadagidek pastki menyu.
 
 ---
 
@@ -151,7 +153,7 @@ packages/
   db/       Prisma sxemasi (SQLite ↔ PostgreSQL) va klient
 apps/
   api/      Express REST API + sinxronizatsiya ishchisi
-            ├ routes/    35 ta modul (/api/v1/...)
+            ├ routes/    37 ta modul (/api/v1/...)
             ├ services/  common (yig'ish), sync, importer, notify, web-push
             ├ uzum/      adapter: live + demo klient
             └ worker/    fon jarayoni

@@ -41,6 +41,8 @@ import adminRoutes from './routes/admin.js';
 import todayRoutes from './routes/today.js';
 import goalsRoutes from './routes/goals.js';
 import returnsSummaryRoutes from './routes/returnsSummary.js';
+import liveSalesRoutes from './routes/live-sales.js';
+import yearReviewRoutes from './routes/year-review.js';
 import categoriesRoutes from './routes/categories.js';
 import radarRoutes from './routes/radar.js';
 import competitorsRoutes from './routes/competitors.js';
@@ -117,6 +119,8 @@ export function createApp() {
   api.use('/dashboard/today', todayRoutes);
   api.use('/dashboard/goals', goalsRoutes);
   api.use('/dashboard/returns', returnsSummaryRoutes);
+  api.use('/dashboard/live', liveSalesRoutes);
+  api.use('/dashboard/year', yearReviewRoutes);
   // "O'sish" bo'limi — faqat sotuvchining o'z ma'lumotidan (bozor o'qilmaydi)
   api.use('/growth/categories', categoriesRoutes);
   api.use('/growth/radar', radarRoutes);

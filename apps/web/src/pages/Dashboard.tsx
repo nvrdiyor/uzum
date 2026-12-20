@@ -47,6 +47,8 @@ import { ProfitRankList, type ProfitRankRow } from '@/components/dashboard/Profi
 import { MarginMap } from '@/components/dashboard/MarginMap';
 import { splitProductName } from '@/components/dashboard/productName';
 import { TodayTasks } from '@/components/dashboard/TodayTasks';
+import { LiveSalesCard } from '@/components/dashboard/LiveSalesCard';
+import { YearReviewBanner } from '@/components/dashboard/YearReviewBanner';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { TODAY_QUERY_KEY } from '@/components/dashboard/today/useToday';
 import { GoalsCard } from '@/components/dashboard/GoalsCard';
@@ -663,6 +665,7 @@ export default function Dashboard() {
           ) : null}
         </>
       }
+      actionsInline
       actions={
         <IconButton label={t('refresh')} onClick={refreshAll} disabled={isFetching}>
           <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
@@ -685,6 +688,8 @@ export default function Dashboard() {
               <Skeleton className="h-[190px] w-full rounded-2xl" />
             </div>
           </div>
+          {/* Bugun, jonli */}
+          <Skeleton className="h-[420px] w-full rounded-2xl" />
           {/* Bugungi vazifalar va oylik maqsadlar qatori */}
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
             <Skeleton className="h-[372px] w-full rounded-2xl xl:col-span-2" />
@@ -759,6 +764,8 @@ export default function Dashboard() {
       <div className="space-y-4 xl:space-y-5">
         {/* Telefonga sotuv xabari — push hali yoqilmagan qurilmada bir marta taklif */}
         <PushPrompt />
+        {/* Dekabr va yanvarda — Yil yakunlari sahifasiga taklif */}
+        <YearReviewBanner />
         {/* Qoldiq bor, sotuv yo'q — nima qilish kerakligini aytamiz */}
         {!hasSales ? (
           <Card tone="info" className="p-5">
@@ -842,6 +849,14 @@ export default function Dashboard() {
             />
           </div>
         </div>
+
+        {/*
+          Bugun, jonli (2026-12-20): bugungi sotuv kechaning shu vaqti bilan,
+          soatlar, rekord va oxirgi xaridlar. Davr tanlagichiga bog'liq emas.
+        */}
+        <PlanGate feature="dashboard_realtime">
+          <LiveSalesCard />
+        </PlanGate>
 
         {/*
           2. Bugun nima qilish kerak (2/3) va oylik maqsadlar (1/3) — birinchi

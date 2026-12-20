@@ -29,3 +29,5 @@ export const APP = {
   },
   supportBot: '@savdoiqbot',
 } as const;
+export * from './year-review.js';
+export * from './live-sales.js';

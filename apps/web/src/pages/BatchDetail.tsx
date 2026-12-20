@@ -1928,7 +1928,7 @@ function BatchDetail({ id }: { id: string }) {
       </PlanGate>
 
       {/* Tashqi div joylashuv uchun: framer-motion transform'ni o'zi yozadi va -translate-x ni bosib ketardi */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sq-tabbar)+1.5rem)] z-50 flex justify-center px-4">
         <AnimatePresence>
           {undo ? (
             <motion.div

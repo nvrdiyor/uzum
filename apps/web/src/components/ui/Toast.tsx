@@ -57,7 +57,7 @@ export function Toaster() {
   const dismiss = useToastStore((s) => s.dismiss);
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[200] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5">
+    <div className="pointer-events-none fixed bottom-[calc(var(--sq-tabbar)+1rem)] right-4 z-[200] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5">
       <AnimatePresence initial={false}>
         {items.map((t) => {
           const Icon = ICON[t.tone];

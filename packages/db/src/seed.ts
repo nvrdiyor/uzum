@@ -1257,10 +1257,10 @@ function buildExtras(results: CompanyResult[]): void {
   notify('demo_nt_o2_3', OWNER2_ID, 'report', 'Oylik hisobot', 'O‘tgan oy bo‘yicha P&L tayyor', '/reports', 26, true);
   notify('demo_nt_o2_4', OWNER2_ID, 'loss', 'Yangi yo‘qotish', 'Omborda 3 dona tovar topilmadi', '/losses', 40, true);
 
-  notify('demo_nt_ad_1', ADMIN_ID, 'info', 'Yangi kompaniya', 'SAMARQAND SAVDO Biznes tarifini faollashtirdi', '/admin', 8, false);
-  notify('demo_nt_ad_2', ADMIN_ID, 'billing', 'To‘lov qabul qilindi', 'Biznes tarif — 400 000 so‘m', '/admin', 8, true);
+  notify('demo_nt_ad_1', ADMIN_ID, 'info', 'Yangi kompaniya', 'SAMARQAND SAVDO VIP tarifini faollashtirdi', '/admin', 8, false);
+  notify('demo_nt_ad_2', ADMIN_ID, 'billing', 'To‘lov qabul qilindi', 'VIP tarif — 400 000 so‘m', '/admin', 8, true);
 
-  // Admin — ikkinchi kompaniyada menejer (Biznes tarifi bir nechta a'zoga ruxsat beradi)
+  // Admin — ikkinchi kompaniyada menejer (VIP tarifi bir nechta a'zoga ruxsat beradi)
   membershipRows.push({
     id: 'demo_mb_admin_samarqand',
     userId: ADMIN_ID,
@@ -1269,7 +1269,7 @@ function buildExtras(results: CompanyResult[]): void {
     createdAt: dayAt(-30),
   });
 
-  // Biznes tarif uchun to'langan hisob-faktura + referal bonus
+  // VIP tarif uchun to'langan hisob-faktura + referal bonus
   const paidAt = dayAt(-8);
   invoiceRows.push({
     id: 'demo_inv_samarqand_1',
@@ -1283,7 +1283,7 @@ function buildExtras(results: CompanyResult[]): void {
     externalId: 'CLK-DEMO-100241',
     paidAt,
     bonusUsed: 0,
-    comment: 'Biznes tarif — 1 oy',
+    comment: 'VIP tarif — 1 oy',
     createdAt: addHours(paidAt, -2),
   });
   invoiceRows.push({
@@ -1297,7 +1297,7 @@ function buildExtras(results: CompanyResult[]): void {
     status: 'pending',
     payUrl: 'https://checkout.paycom.uz/demo',
     bonusUsed: 0,
-    comment: 'Biznes tarif — 3 oy (kutilmoqda)',
+    comment: 'VIP tarif — 3 oy (kutilmoqda)',
     createdAt: dayAt(-1),
   });
 
@@ -1542,7 +1542,7 @@ async function main(): Promise<void> {
   console.log('  Demo foydalanuvchilar (Telegram ID):');
   console.log('    100000001 — Sardor Adminov (admin)');
   console.log('    100000002 — Aziz Rahimov  → LOOTBOX TECH (Sinov tarifi)');
-  console.log('    100000003 — Dilnoza Yusupova → SAMARQAND SAVDO (Biznes tarifi)');
+  console.log('    100000003 — Dilnoza Yusupova → SAMARQAND SAVDO (VIP tarifi)');
   console.log('─────────────────────────────────────────────');
   console.log('  Saytga kirish uchun: npm run dev, keyin /login sahifasida “Demo rejimda kirish”');
   console.log('─────────────────────────────────────────────\n');

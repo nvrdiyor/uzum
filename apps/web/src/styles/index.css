@@ -172,7 +172,23 @@
   --sq-sidebar: 256px;
   --sq-rail: 76px;
   --sq-topbar: 64px;
+  /*
+   * Telefondagi pastki menyu egallagan joy (2026-12-20). Faqat kirgan
+   * foydalanuvchi qobig'ida (html.has-tabbar) va lg dan tor ekranda noldan
+   * katta. Pastga yopishgan hamma narsa (toast, saqlash paneli, sahifa oxiri)
+   * shunga qarab ko'tariladi — menyu ularni yopmaydi.
+   */
+  --sq-tabbar: 0px;
   color-scheme: light;
+}
+
+html.has-tabbar {
+  --sq-tabbar: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  html.has-tabbar {
+    --sq-tabbar: 0px;
+  }
 }
 
 .dark {

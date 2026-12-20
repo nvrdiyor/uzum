@@ -311,6 +311,9 @@ export const VIEW_API_RULES: readonly ApiRule[] = [
   // Maqsadda sof foyda va marja bor — pulsiz shablon ularni ko'rmaydi, demak qo'ymaydi ham
   ['PUT', '/dashboard/goals', 'dashboard', true],
   ['GET', '/dashboard/returns', 'dashboard'],
+  // Jonli sotuv kartasi va Yil yakunlari (2026-12-20); foyda va marja pulsiz shablonda null (MONEY_KEYS)
+  ['GET', '/dashboard/live', 'dashboard'],
+  ['GET', '/dashboard/year', 'dashboard'],
 
   // ── Sotuv ──
   ['GET', '/sales/*', 'sales'],

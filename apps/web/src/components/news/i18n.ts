@@ -1,7 +1,8 @@
 import { registerNamespace } from '@/i18n';
 
 /*
- * "Yangiliklar" oynasi matnlari (2026-10-27 relizi). Faqat oyna bo'lagi bilan
+ * "Yangiliklar" oynasi matnlari: 2026-12-20 relizi (year, live, mobile,
+ * orders) va oldingi 2026-10-27 relizi (qolgan guruhlar). Faqat oyna bo'lagi bilan
  * yuklanadi. Profil menyusidagi nom — umumiy lug'atda (menu.news), Ctrl+K
  * dagi amal — palette lug'atida (action.news).
  *
@@ -12,7 +13,25 @@ import { registerNamespace } from '@/i18n';
 registerNamespace('news', {
   uz: {
     title: 'Yangiliklar',
-    subtitle: '27-oktabr 2026 · SavdoIQ’ga nimalar qo‘shildi',
+    subtitle: '20-dekabr 2026 · SavdoIQ’ga nimalar qo‘shildi',
+    'prev.toggle': 'Oldingi yangilanish · 27-oktabr',
+
+    'g.year': 'Yil yakunlari',
+    'year.review':
+      'Yilingiz bitta sahifada: eng yaxshi kun va oy, yil yulduzi mahsulot, xaridorlar shaharlari va sotuv soatlari — ulashsa ham bo‘ladi',
+
+    'g.live': 'Bugun, jonli',
+    'live.today': 'Panelda “Bugun” kartasi: buyurtmalar kechaning aynan shu vaqti bilan solishtiriladi, soatlar bo‘yicha',
+    'live.record': 'Rekord kuningizgacha qancha qolgani va oxirgi xaridlar tasmasi — har daqiqada yangilanadi',
+
+    'g.mobile': 'Telefonda',
+    'mobile.tabs': 'Pastki menyu: Panel, Sotuv, Mahsulot va Moliya bir bosishda; sarlavhalar ixchamroq',
+    'mobile.push': 'Sotuv bo‘lsa telefonga push-xabar — Bildirishnomalar bo‘limida yoqiladi',
+
+    'g.orders': 'Buyurtmalar hisobi',
+    'orders.uzum': 'Buyurtmalar soni Uzum kabinetidagidek: bir xariddagi har mahsulot alohida buyurtma',
+    'orders.self': '“O‘z xaridim” belgisi: o‘zingiz sotib olgan buyurtma sonda qoladi, foyda va marjaga qo‘shilmaydi',
+    'orders.sku': 'Telegramdagi sotuv xabarida SKU ham ko‘rinadi',
 
     'g.finance': 'Moliya markazi',
     'finance.compare': 'Taqqoslash: oldingi davr, o‘tgan oy yoki o‘tgan yil bilan',
@@ -81,7 +100,25 @@ registerNamespace('news', {
 
   ru: {
     title: 'Что нового',
-    subtitle: '27 октября 2026 · что появилось в SavdoIQ',
+    subtitle: '20 декабря 2026 · что появилось в SavdoIQ',
+    'prev.toggle': 'Предыдущее обновление · 27 октября',
+
+    'g.year': 'Итоги года',
+    'year.review':
+      'Ваш год на одной странице: лучший день и месяц, звезда года, города покупателей и часы продаж — можно поделиться',
+
+    'g.live': 'Сегодня, онлайн',
+    'live.today': 'Карточка «Сегодня» на панели: заказы сравниваются со вчерашним днём к этому же времени, по часам',
+    'live.record': 'Сколько осталось до рекордного дня и лента последних покупок — обновляется каждую минуту',
+
+    'g.mobile': 'На телефоне',
+    'mobile.tabs': 'Нижнее меню: Сводка, Продажи, Товары и Финансы в одно касание; компактные заголовки',
+    'mobile.push': 'Push-уведомление о продаже на телефон — включается в разделе «Уведомления»',
+
+    'g.orders': 'Учёт заказов',
+    'orders.uzum': 'Количество заказов как в кабинете Uzum: каждый товар в покупке — отдельный заказ',
+    'orders.self': 'Отметка «Моя покупка»: собственный заказ остаётся в количестве, но не влияет на прибыль и маржу',
+    'orders.sku': 'В сообщении о продаже в Telegram теперь виден SKU',
 
     'g.finance': 'Финансовый центр',
     'finance.compare': 'Сравнение с прошлым периодом, прошлым месяцем или прошлым годом',
@@ -150,7 +187,25 @@ registerNamespace('news', {
 
   en: {
     title: 'What’s new',
-    subtitle: 'October 27, 2026 · what’s new in SavdoIQ',
+    subtitle: 'December 20, 2026 · what’s new in SavdoIQ',
+    'prev.toggle': 'Previous update · October 27',
+
+    'g.year': 'Year in review',
+    'year.review':
+      'Your year on one page: best day and month, star product, buyer cities and sales hours — ready to share',
+
+    'g.live': 'Today, live',
+    'live.today': '“Today” card on the dashboard: orders compared with yesterday at the same time, by hour',
+    'live.record': 'How far you are from your record day, plus a feed of the latest purchases — refreshed every minute',
+
+    'g.mobile': 'On your phone',
+    'mobile.tabs': 'Bottom menu: Home, Sales, Products and Finance in one tap; more compact page headers',
+    'mobile.push': 'Push notification on your phone for each sale — turn it on in Notifications',
+
+    'g.orders': 'Order counting',
+    'orders.uzum': 'Order count matches the Uzum seller cabinet: each product in a purchase is a separate order',
+    'orders.self': '“Own purchase” mark: your own orders stay in the count but don’t affect profit or margin',
+    'orders.sku': 'Telegram sale messages now show the SKU',
 
     'g.finance': 'Finance hub',
     'finance.compare': 'Compare with the previous period, last month or last year',

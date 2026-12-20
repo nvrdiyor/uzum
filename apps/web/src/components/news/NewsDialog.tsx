@@ -1,9 +1,10 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { FeatureAccess, FeatureId, ViewSettingsSection } from '@savdoiq/shared';
 import {
   ArrowRight,
   BadgeCheck,
+  ChevronDown,
   ExternalLink,
   Eye,
   Gauge,
@@ -12,11 +13,15 @@ import {
   LayoutDashboard,
   Lock,
   Package,
+  PartyPopper,
+  Phone,
   Search,
   Send,
+  ShoppingBag,
   UserPlus,
   Wallet,
   Warehouse,
+  Zap,
   type AppIcon,
 } from '@/components/icons';
 import { Button, Modal, type Tone } from '@/components/ui';
@@ -32,7 +37,8 @@ import '@/components/team/i18n';
 import './i18n';
 
 /**
- * "Yangiliklar" oynasi — 2026-10-27 relizi.
+ * "Yangiliklar" oynasi — 2026-12-20 relizi (GROUPS) va undan oldingisi,
+ * 2026-10-27 (PREV_GROUPS, oynaning pastida yig'ilgan holda).
  *
  * Har qator o'z sahifasiga olib boradi. Qaysi qator qanday ko'rinishi yon
  * menyu bilan BIR XIL qoidadan:
@@ -86,7 +92,46 @@ const settings = (section: ViewSettingsSection): Target => ({ kind: 'settings', 
 const feat = (feature: FeatureId, fullOnly = false): Gate => ({ feature, fullOnly });
 const TEAM: Gate = { team: true };
 
+/** 2026-12-20 relizi */
 const GROUPS: NewsGroup[] = [
+  {
+    k: 'year',
+    icon: PartyPopper,
+    tone: 'violet',
+    items: [{ k: 'review', target: page('/dashboard/year'), gate: feat('sales_analytics') }],
+  },
+  {
+    k: 'live',
+    icon: Zap,
+    tone: 'brand',
+    items: [
+      { k: 'today', target: page('/dashboard'), gate: feat('dashboard_realtime') },
+      { k: 'record', target: page('/dashboard'), gate: feat('dashboard_realtime') },
+    ],
+  },
+  {
+    k: 'mobile',
+    icon: Phone,
+    tone: 'info',
+    items: [
+      { k: 'tabs', target: { kind: 'none' } },
+      { k: 'push', target: settings('notifications') },
+    ],
+  },
+  {
+    k: 'orders',
+    icon: ShoppingBag,
+    tone: 'warn',
+    items: [
+      { k: 'uzum', target: page('/sales'), gate: feat('sales_analytics') },
+      { k: 'self', target: page('/sales'), gate: feat('sales_analytics') },
+      { k: 'sku', target: settings('notifications'), gate: feat('telegram_notifications') },
+    ],
+  },
+];
+
+/** 2026-10-27 relizi — oynada "Oldingi yangilanish" ostida */
+const PREV_GROUPS: NewsGroup[] = [
   {
     k: 'finance',
     icon: Wallet,
@@ -211,7 +256,9 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
   const members = useSession((s) => s.me?.limits.members ?? 1);
   const keys = isMacLike() ? '⌘K' : 'Ctrl+K';
 
-  const { groups, hiddenCount, anyLocked } = useMemo(() => {
+  const [showPrev, setShowPrev] = useState(false);
+
+  const { groups, prevGroups, hiddenCount, anyLocked } = useMemo(() => {
     const accessOf = (gate?: Gate): FeatureAccess => {
       if (!gate) return 'full';
       if ('team' in gate) return members > 1 ? 'full' : 'off';
@@ -225,25 +272,30 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
     };
     let hidden = 0;
     let locked = false;
-    const out = GROUPS.map((g) => {
-      const rows: Row[] = [];
-      for (const item of g.items) {
-        if (!visible(item.target)) {
-          hidden += 1;
-          continue;
-        }
-        const access = accessOf(item.gate);
-        if (access === 'off') locked = true;
-        rows.push({
-          key: `${g.k}.${item.k}`,
-          text: translate('news', `${g.k}.${item.k}`, lang, { keys }),
-          target: item.target,
-          access,
-        });
-      }
-      return { group: g, rows };
-    }).filter((g) => g.rows.length > 0);
-    return { groups: out, hiddenCount: hidden, anyLocked: locked };
+    const build = (list: NewsGroup[]) =>
+      list
+        .map((g) => {
+          const rows: Row[] = [];
+          for (const item of g.items) {
+            if (!visible(item.target)) {
+              hidden += 1;
+              continue;
+            }
+            const access = accessOf(item.gate);
+            if (access === 'off') locked = true;
+            rows.push({
+              key: `${g.k}.${item.k}`,
+              text: translate('news', `${g.k}.${item.k}`, lang, { keys }),
+              target: item.target,
+              access,
+            });
+          }
+          return { group: g, rows };
+        })
+        .filter((g) => g.rows.length > 0);
+    const current = build(GROUPS);
+    const prev = build(PREV_GROUPS);
+    return { groups: current, prevGroups: prev, hiddenCount: hidden, anyLocked: locked };
   }, [features, members, canOpen, canSee, lang, keys]);
 
   const openPalette = () => {
@@ -326,6 +378,39 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
     );
   };
 
+  /* Ustunlar (masonry): guruhlar har xil uzunlikda — to'r qatorlarida bo'sh joy qolmasin */
+  const renderGroups = (list: Array<{ group: NewsGroup; rows: Row[] }>) => (
+    <div className="md:columns-2 md:gap-3">
+      {list.map(({ group, rows }) => {
+        const headId = `${titleBase}-${group.k}`;
+        return (
+          <section
+            key={group.k}
+            aria-labelledby={headId}
+            className={cn('well mb-3 break-inside-avoid p-2.5', `tone-${group.tone}`)}
+          >
+            <div className="flex items-start gap-2.5 px-1.5 pb-1.5 pt-0.5">
+              <span className="icon-tile mt-0.5 h-8 w-8 rounded-lg [&_svg]:h-4 [&_svg]:w-4" aria-hidden>
+                <group.icon />
+              </span>
+              <div className="min-w-0">
+                <h4 id={headId} className="font-display text-sm font-bold leading-5 text-ink">
+                  {t(`g.${group.k}`)}
+                </h4>
+                {group.note ? <p className="text-xs leading-4 text-muted">{t(`g.${group.k}.note`)}</p> : null}
+              </div>
+            </div>
+            <ul className="space-y-px">
+              {rows.map((row) => (
+                <li key={row.key}>{renderRow(row)}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+
   const viewName = view ? translate('team', `view.${view}`, lang) : '';
 
   return (
@@ -361,36 +446,26 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
         </p>
       ) : null}
 
-      {/* Ustunlar (masonry): guruhlar har xil uzunlikda — to'r qatorlarida bo'sh joy qolmasin */}
-      <div className="md:columns-2 md:gap-3">
-        {groups.map(({ group, rows }) => {
-          const headId = `${titleBase}-${group.k}`;
-          return (
-            <section
-              key={group.k}
-              aria-labelledby={headId}
-              className={cn('well mb-3 break-inside-avoid p-2.5', `tone-${group.tone}`)}
-            >
-              <div className="flex items-start gap-2.5 px-1.5 pb-1.5 pt-0.5">
-                <span className="icon-tile mt-0.5 h-8 w-8 rounded-lg [&_svg]:h-4 [&_svg]:w-4" aria-hidden>
-                  <group.icon />
-                </span>
-                <div className="min-w-0">
-                  <h4 id={headId} className="font-display text-sm font-bold leading-5 text-ink">
-                    {t(`g.${group.k}`)}
-                  </h4>
-                  {group.note ? <p className="text-xs leading-4 text-muted">{t(`g.${group.k}.note`)}</p> : null}
-                </div>
-              </div>
-              <ul className="space-y-px">
-                {rows.map((row) => (
-                  <li key={row.key}>{renderRow(row)}</li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      {renderGroups(groups)}
+
+      {/* Oldingi reliz — yig'ilgan: yangisi ko'rinib tursin, eskisi bir bosishda */}
+      {prevGroups.length > 0 ? (
+        <div className="mt-1">
+          <button
+            type="button"
+            onClick={() => setShowPrev((v) => !v)}
+            aria-expanded={showPrev}
+            className="focusable flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-left text-sm font-semibold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            {t('prev.toggle')}
+            <ChevronDown
+              aria-hidden
+              className={cn('h-4 w-4 shrink-0 text-muted transition-transform duration-200', showPrev && 'rotate-180')}
+            />
+          </button>
+          {showPrev ? <div className="mt-3">{renderGroups(prevGroups)}</div> : null}
+        </div>
+      ) : null}
     </Modal>
   );
 }

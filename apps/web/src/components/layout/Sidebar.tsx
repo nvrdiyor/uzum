@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { prefetchPage } from '@/lib/lazyPage';
 import { getPlan } from '@savdoiq/shared';
 import { BrandLogo } from '@/components/brand/Logo';
+import { hasNestedNavItem } from '@/lib/nav';
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
@@ -94,6 +95,7 @@ export function SidebarContent({ onNavigate, top }: { onNavigate?: () => void; t
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
+                      end={hasNestedNavItem(item.to)}
                       onClick={onNavigate}
                       // Sahifa fayli bosishdan oldin kelib turadi — ochilish kutishsiz
                       onMouseEnter={() => prefetchPage(item.to)}

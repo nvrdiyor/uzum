@@ -23,6 +23,7 @@ export const PAGE_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   '/payout': ['to‘lov', 'pul', 'pul yechish', 'выплаты', 'вывод', 'деньги', 'payout', 'payments', 'cash'],
   '/funnel': ['voronka', 'konversiya', 'ko‘rishlar', 'savatcha', 'воронка', 'конверсия', 'просмотры', 'корзина', 'funnel', 'conversion', 'views', 'cart'],
   '/reports': ['hisobot', 'oylik', 'oy yakuni', 'отчёт', 'месячный', 'report', 'monthly', 'otchet'],
+  '/dashboard/year': ['yil yakuni', 'yillik', 'yil natijasi', 'rekord', 'итоги года', 'годовой', 'рекорд', 'year in review', 'yearly', 'wrapped'],
   '/planner': ['reja', 'rejalashtirish', 'buyurtma berish', 'xarid', 'prognoz', 'план', 'закупка', 'прогноз', 'дозаказ', 'forecast', 'reorder', 'purchase', 'zakupka'],
   '/products': ['tovar', 'mahsulot', 'assortiment', 'katalog', 'товары', 'ассортимент', 'каталог', 'products', 'catalog', 'items', 'tovary'],
   '/sku-health': ['sku', 'holat', 'muammo', 'состояние', 'проблемы', 'здоровье', 'health', 'issues'],

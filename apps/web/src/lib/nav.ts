@@ -37,6 +37,7 @@ import {
   LayoutGrid,
   Gauge,
   Target,
+  PartyPopper,
   type AppIcon,
 } from '@/components/icons';
 import type { FeatureId } from '@savdoiq/shared';
@@ -49,6 +50,17 @@ export interface NavItem {
   badge?: 'new' | 'beta';
   /** Tez kirish paneli (mobil pastki menyu) uchun */
   primary?: boolean;
+  /** Pastki menyudagi qisqa nom (to'liq nom tor tugmaga sig'maydi) */
+  shortKey?: string;
+}
+
+/**
+ * Menyuda shu manzilning ichki sahifasi ham bormi (/dashboard → /dashboard/year).
+ * Bunday band faqat o'z manzilida faol bo'ladi (NavLink `end`) — ikkalasi bir
+ * vaqtda yonmasin. Qolganlari ichki sahifada ham faol (/cards/:id).
+ */
+export function hasNestedNavItem(to: string): boolean {
+  return NAV.some((g) => g.items.some((i) => i.to !== to && i.to.startsWith(`${to}/`)));
 }
 
 export interface NavGroup {
@@ -60,18 +72,20 @@ export const NAV: NavGroup[] = [
   {
     titleKey: 'group.main',
     items: [
-      { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, primary: true },
-      { to: '/sales', labelKey: 'nav.sales', icon: TrendingUp, feature: 'sales_analytics', primary: true },
+      { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, primary: true, shortKey: 'tab.dashboard' },
+      { to: '/sales', labelKey: 'nav.sales', icon: TrendingUp, feature: 'sales_analytics', primary: true, shortKey: 'tab.sales' },
       { to: '/payout', labelKey: 'nav.payout', icon: CalendarClock, feature: 'unit_economics' },
       { to: '/funnel', labelKey: 'nav.funnel', icon: Filter, feature: 'sales_analytics' },
       { to: '/reports', labelKey: 'nav.reports', icon: FileBarChart, feature: 'monthly_reports' },
+      // Yil yakunlari (2026-12-20) — yil bo'yi ochiq: dekabr va yanvarda panelda banner ham chiqadi
+      { to: '/dashboard/year', labelKey: 'nav.yearReview', icon: PartyPopper, feature: 'sales_analytics', badge: 'new' },
       { to: '/planner', labelKey: 'nav.planner', icon: Sparkles, feature: 'planner' },
     ],
   },
   {
     titleKey: 'group.product',
     items: [
-      { to: '/products', labelKey: 'nav.products', icon: Package, feature: 'products_assortment', primary: true },
+      { to: '/products', labelKey: 'nav.products', icon: Package, feature: 'products_assortment', primary: true, shortKey: 'tab.products' },
       { to: '/sku-health', labelKey: 'nav.skuHealth', icon: HeartPulse, feature: 'sku_health' },
       { to: '/cards', labelKey: 'nav.cards', icon: Wand2, feature: 'card_seo' },
       { to: '/abc', labelKey: 'nav.abc', icon: PieChart, feature: 'abc_analysis' },
@@ -128,7 +142,7 @@ export const NAV: NavGroup[] = [
   {
     titleKey: 'group.finance',
     items: [
-      { to: '/finance', labelKey: 'nav.finance', icon: Wallet, feature: 'unit_economics', primary: true },
+      { to: '/finance', labelKey: 'nav.finance', icon: Wallet, feature: 'unit_economics', primary: true, shortKey: 'tab.finance' },
       { to: '/product-profit', labelKey: 'nav.productProfit', icon: HandCoins, feature: 'unit_economics' },
       { to: '/unit-economics', labelKey: 'nav.unitEconomics', icon: Scale, feature: 'unit_economics' },
       { to: '/expenses', labelKey: 'nav.expenses', icon: Receipt, feature: 'expenses' },

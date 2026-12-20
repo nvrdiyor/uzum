@@ -4,8 +4,8 @@
 
 ## Mahsulot
 
-**SavdoIQ** — Uzum Market sotuvchilari uchun analitika platformasi (sellerman.io ga o‘xshash, lekin
-o‘z dizayni va o‘z tarif tizimi bilan).
+**SavdoIQ** — Uzum Market sotuvchilari uchun analitika platformasi: o‘z dizayni va o‘z tarif
+tizimi bilan.
 
 Asosiy oqim:
 
@@ -17,12 +17,13 @@ Asosiy oqim:
 
 ## Tariflar (UZS / oy)
 
-| Tarif | Narx | Do‘kon | Kabinet |
-| --- | --- | --- | --- |
-| Sinov (7 kun bepul) | 0 | 1 | 1 |
-| Standart | 200 000 | 3 | 3 |
-| Biznes | 400 000 | 5 | 5 |
-| VIP | 600 000 | 10 | ∞ |
+| Tarif | Narx | Do‘kon | Kabinet | A’zo | Tarix | Sinxron |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sinov (7 kun bepul) | 0 | 1 | 1 | 1 | 60 kun | har 60 daqiqa |
+| Standart | 200 000 | 3 | 3 | 3 | 365 kun | har 30 daqiqa |
+| VIP | 400 000 | 10 | ∞ | 50 | 365 kun | har 30 daqiqa |
+
+Muddati tugagan obuna (`expired`) — 1 do‘kon, 30 kunlik tarix, sinxron kuniga bir marta.
 
 Manba: `packages/shared/src/plans.ts` (`PLANS`, `featureAccess`, `hasFeature`).
 Funksiya ruxsati: `full` | `preview` (xira ko‘rinadi, qulf) | `off`.
@@ -131,7 +132,7 @@ export default function Foo() {
 
 ## Dizayn tili (muhim)
 
-sellerman.io — binafsha/neon, biz **boshqacha**: **grafit + mint (emerald)**, tinch va aniq.
+**Grafit + mint (emerald)**, tinch va aniq — keng tarqalgan binafsha/neon “dashboard” uslubidan ataylab farq qiladi.
 
 - Ranglar faqat CSS o‘zgaruvchilari orqali: `bg-surface`, `text-ink`, `text-muted`, `border-line`,
   `text-brand`, `bg-brand/10`, `text-danger`, `text-warn`, `text-info`, `text-violet`.
