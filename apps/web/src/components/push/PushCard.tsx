@@ -61,13 +61,17 @@ export function PushCard() {
   };
 
   return (
+    /*
+     * Telefonda tugmalar matn ostiga tushadi — yonma-yon qo'yilganda matn
+     * tor ustunga siqilib, har so'z alohida qatorga tushardi
+     */
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4',
+        'flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between',
         on ? 'border-brand/25 bg-brand/5' : state === 'denied' ? 'border-warn/25 bg-warn/10' : 'border-line bg-surface',
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3 sm:flex-1">
         <span
           className={cn(
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
@@ -80,7 +84,7 @@ export function PushCard() {
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
             {t('title')}
             {state === 'on' || state === 'off' || state === 'denied' ? (
-              <Badge tone={on ? 'brand' : state === 'denied' ? 'warn' : 'muted'} dot>
+              <Badge tone={on ? 'brand' : state === 'denied' ? 'warn' : 'muted'} dot className="whitespace-nowrap">
                 {on ? t('on') : state === 'denied' ? t('blocked') : t('off')}
               </Badge>
             ) : null}
@@ -89,11 +93,13 @@ export function PushCard() {
         </div>
       </div>
       {state === 'off' ? (
-        <Button size="sm" icon={<BellRing className="h-3.5 w-3.5" />} loading={busy} onClick={() => void turnOn()}>
-          {t('enable')}
-        </Button>
+        <div className="pl-[52px] sm:shrink-0 sm:pl-0">
+          <Button size="sm" icon={<BellRing className="h-3.5 w-3.5" />} loading={busy} onClick={() => void turnOn()}>
+            {t('enable')}
+          </Button>
+        </div>
       ) : on ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 pl-[52px] sm:shrink-0 sm:pl-0">
           <Button size="sm" variant="soft" icon={<Send className="h-3.5 w-3.5" />} loading={testing} onClick={() => void test()}>
             {t('test')}
           </Button>

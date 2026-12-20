@@ -250,7 +250,7 @@ export function MoneyFlow({
           {base <= 0 ? <div className="h-full flex-1 rounded-full bg-surface-3" /> : null}
         </div>
 
-        <ul className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
           {segments.map((s) => (
             <li key={s.key} className="min-w-0">
               {/*

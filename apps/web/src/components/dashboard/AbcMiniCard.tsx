@@ -63,8 +63,8 @@ export function AbcMiniCard({ abc, currency }: { abc: DashboardAbc; currency: st
            * Ilgari o'ng ustunda edi — ustun uzayib, yonidagi Xarajatlar kartasi
            * cho'zilib, ichida katta bo'sh joy qolardi.
            */
-          <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
-          <div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
+          <div className="min-w-0">
             <div
               role="img"
               aria-label={data.groups.map((g) => `${g.group} ${f.pct(g.share)}`).join(', ')}
@@ -115,7 +115,7 @@ export function AbcMiniCard({ abc, currency }: { abc: DashboardAbc; currency: st
           </div>
 
             {data.leaders.length > 0 ? (
-              <div className="border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <div className="min-w-0 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
                 <p className="eyebrow mb-2">{t('abc.leaders')}</p>
                 <ul className="space-y-2">
                   {data.leaders.map((r) => {

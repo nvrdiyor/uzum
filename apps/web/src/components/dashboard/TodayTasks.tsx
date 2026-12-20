@@ -228,7 +228,7 @@ function AllClear({ data }: { data: TodayResponse }) {
       </div>
       {/* Yashirilganlar soni sarlavhadagi chipda — bu yerda takrorlanmaydi */}
       {data.cleared.length > 0 ? (
-        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
           {data.cleared.map((c) => (
             <CheckItem key={c.kind}>{t(`cleared.${c.kind}`)}</CheckItem>
           ))}

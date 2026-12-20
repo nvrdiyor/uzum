@@ -133,7 +133,7 @@ export function ExpensesCard({
                 orasi 700px bo'lib qolardi — kategoriyalar plitkalarda:
                 4 tagacha 2×2, ko'prog'i 3 ustun.
               */
-              <ul className={cn('grid gap-3 sm:grid-cols-2', rows.length > 4 && 'xl:grid-cols-3')}>
+              <ul className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2', rows.length > 4 && 'xl:grid-cols-3')}>
                 {rows.map((r) => (
                   <li key={r.id} className="well min-w-0 p-3">
                     <p className="flex items-center gap-2 text-xs font-medium text-ink-soft">

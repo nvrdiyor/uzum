@@ -20,6 +20,13 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+/** Telefonda parchalar kichikroq (egasi, 2026-12-20): katta ekran uchun o'lcham telefonda yirik ko'rinardi */
+function sizeScale(width: number): number {
+  if (width < 640) return 0.6;
+  if (width < 1024) return 0.8;
+  return 1;
+}
+
 function createFlake(width: number, height: number, scatterY: boolean): Flake {
   const depth = Math.random();
   /*
@@ -28,7 +35,7 @@ function createFlake(width: number, height: number, scatterY: boolean): Flake {
    * qolgani dumaloq nuqta bo'lib ko'rinardi. Uzoqdagilari kichikroq va xiraroq,
    * lekin nurlari ko'rinadigan darajada (≥ 2.6px).
    */
-  const radius = 2.6 + depth * 3.4 + Math.random() * 0.8;
+  const radius = (2.6 + depth * 3.4 + Math.random() * 0.8) * sizeScale(width);
 
   return {
     x: Math.random() * width,
@@ -64,9 +71,9 @@ function drawCrystal(
   ctx.fill();
 
   // Olti nur; kattaroq parchada har nurda "V" shoxchalar
-  const branches = r >= 3.6;
+  const branches = r >= 3.2;
   ctx.strokeStyle = strokeStyle;
-  ctx.lineWidth = Math.max(0.75, r * 0.17);
+  ctx.lineWidth = Math.max(0.6, r * 0.17);
   ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < 6; i += 1) {

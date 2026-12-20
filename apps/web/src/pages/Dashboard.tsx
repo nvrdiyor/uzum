@@ -678,20 +678,20 @@ export default function Dashboard() {
         <FilterBar />
         {/* Tayyor sahifa bilan bir xil tartib va bo'shliqlar — ma'lumot kelganda sahifa sakramasin */}
         <div className="space-y-4 xl:space-y-5">
-          <div className="grid gap-4 xl:grid-cols-3 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
             <Skeleton className="h-[400px] w-full rounded-2xl xl:col-span-2" />
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 xl:gap-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1 xl:gap-5">
               <Skeleton className="h-[190px] w-full rounded-2xl" />
               <Skeleton className="h-[190px] w-full rounded-2xl" />
             </div>
           </div>
           {/* Bugungi vazifalar va oylik maqsadlar qatori */}
-          <div className="grid gap-4 xl:grid-cols-3 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
             <Skeleton className="h-[372px] w-full rounded-2xl xl:col-span-2" />
             <Skeleton className="h-[372px] w-full rounded-2xl" />
           </div>
           <InsightsBlock items={[]} loading />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className={cn('h-[400px] w-full rounded-2xl', i === 2 && 'md:col-span-2 xl:col-span-1')} />
             ))}
@@ -799,7 +799,7 @@ export default function Dashboard() {
           Ikkalasi ham hajm (sotuv) ko'rsatkichi — grafikdagi tushum kabi ko'k;
           ilgari o'rtacha chek sariq edi, sariq esa "kutilayotgan pul / xavf".
         */}
-        <div className="grid gap-4 xl:grid-cols-3 xl:gap-5">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
           <MoneyFlow
             className="xl:col-span-2"
             data={data}
@@ -815,7 +815,7 @@ export default function Dashboard() {
               ) : undefined
             }
           />
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1 xl:gap-5">
             <StatCard
               label={t('kpi.orders')}
               value={f.num(data.ordersCount.value)}
@@ -849,7 +849,7 @@ export default function Dashboard() {
           kun uchun, maqsadlar joriy oy uchun.
         */}
         <PlanGate feature="dashboard_realtime">
-          <div className="grid gap-4 xl:grid-cols-3 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
             <TodayTasks className="xl:col-span-2" />
             <GoalsCard />
           </div>
@@ -865,7 +865,7 @@ export default function Dashboard() {
           ~230px bo'lib qolardi — o'rtada ikki ustun, uchinchisi butun qator.
         */}
         {money ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
             <PayoutsCard data={data} />
             <MarginRoiCard data={data} />
             <StockValueCard data={data} className="md:col-span-2 xl:col-span-1" />
@@ -920,7 +920,7 @@ export default function Dashboard() {
 
         {/* 6. Qaysi tovar foyda keltiryapti va marja xaritasi (pulsiz shablonda — yo'q) */}
         {money ? (
-        <div className="grid gap-4 xl:grid-cols-2 xl:gap-5">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">
           <ChartCard icon={<Coins />} title={t('ptop.title')} subtitle={t('ptop.subtitle')}>
             {topByProfit.length > 0 ? (
               <ProfitRankList rows={topByProfit} />
@@ -947,7 +947,7 @@ export default function Dashboard() {
           nechta do'kon bo'lsa) do'konlar — ustunlar tepadagi uchlik qator bilan
           bir chiziqda.
         */}
-        <div className="grid gap-4 xl:grid-cols-3 xl:gap-5">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-5">
           <ExpensesCard data={data} className="xl:col-span-2" />
           <div className="grid content-start gap-4 xl:gap-5">
             <ReturnsCard />

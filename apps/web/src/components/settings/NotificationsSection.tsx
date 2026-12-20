@@ -320,7 +320,8 @@ export function NotificationsSection() {
                       {n.body ? <p className="mt-0.5 text-sm text-ink-soft">{n.body}</p> : null}
                       <p className="tnum mt-1 text-xs text-muted">{f.dateTime(n.createdAt)}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    {/* Telefonda tugmalar matn ostida — yonida tursa sarlavha tor ustunga siqilardi */}
+                    <div className="flex w-full shrink-0 items-center gap-2 pl-12 sm:w-auto sm:pl-0">
                       {n.link ? (
                         <Button size="sm" variant="ghost" onClick={() => void openNotification(n)}>
                           {t('notif.open')}
