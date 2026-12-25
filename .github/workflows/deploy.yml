@@ -1,0 +1,66 @@
+name: SavdoIQ CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: file:./ci.db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install missing Linux build tools
+        run: bash deploy/linux-tools.sh
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Run API and web tests
+        run: |
+          mkdir -p node_modules/.cache
+          git ls-files -z -- '*.test.ts' '*.test.tsx' | xargs -0 node_modules/.bin/tsx --tsconfig apps/web/tsconfig.json --test
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: savdoiq-production
+      url: https://savdoiq.uz
+    concurrency:
+      group: savdoiq-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy verified main commit
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$hosts"
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            -i "$key" "root@$DEPLOY_HOST" "$GITHUB_SHA"
+      - name: Check public site
+        run: |
+          curl --retry 3 --fail --silent --show-error https://savdoiq.uz/health | jq -e '.ok == true'
+          curl --retry 3 --fail --silent --show-error --output /dev/null https://savdoiq.uz/reminders
