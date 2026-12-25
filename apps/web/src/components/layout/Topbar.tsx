@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, ChevronDown, ChevronRight, Globe, LogOut, Menu, Moon, PartyPopper, Settings, Snowflake, Sun, User as UserIcon, Zap } from '@/components/icons';
 import { useUi } from '@/store/ui';
 import { useSession } from '@/store/session';
@@ -12,6 +13,7 @@ import { useCanSeeSettings } from '@/lib/view';
 import { PaletteTrigger } from '@/components/palette/PaletteTrigger';
 import { CompanySwitcher } from '@/components/team/CompanySwitcher';
 import { useNews } from '@/components/news/store';
+import { api } from '@/lib/api';
 
 const LANGS: { id: Lang; label: string; flag: string }[] = [
   { id: 'uz', label: "O'zbek", flag: '🇺🇿' },
@@ -182,7 +184,15 @@ export function Topbar() {
   const toggleTheme = useUi((s) => s.toggleTheme);
   const snow = useUi((s) => s.snow);
   const toggleSnow = useUi((s) => s.toggleSnow);
-  const unread = useSession((s) => s.me?.unreadNotifications ?? 0);
+  const userId = useSession((s) => s.me?.user.id);
+  const initialUnread = useSession((s) => s.me?.unreadNotifications ?? 0);
+  const unreadCount = useQuery({
+    queryKey: ['notifications', 'count', userId],
+    queryFn: ({ signal }) => api.get<{ count: number }>('/notifications/unread-count', undefined, signal),
+    enabled: !!userId,
+    refetchInterval: 30_000,
+  });
+  const unread = unreadCount.data?.count ?? initialUnread;
   const item = findNavItem(location.pathname);
   const group = item ? NAV.find((g) => g.items.includes(item)) : undefined;
 

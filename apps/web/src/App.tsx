@@ -80,6 +80,7 @@ const Reviews = lazyPage(() => import('@/pages/Reviews'), '/reviews');
 const Referral = lazyPage(() => import('@/pages/Referral'), '/referral');
 const Pricing = lazyPage(() => import('@/pages/Pricing'), '/pricing');
 const Settings = lazyPage(() => import('@/pages/Settings'), '/settings');
+const Reminders = lazyPage(() => import('@/pages/Reminders'), '/reminders');
 const Team = lazyPage(() => import('@/pages/Team'), '/team');
 const Admin = lazyPage(() => import('@/pages/Admin'), '/admin');
 const AdminCompany = lazyPage(() => import('@/pages/AdminCompany'));
@@ -237,6 +238,7 @@ export default function App() {
               <Route path="/referral" element={<Referral />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/reminders" element={<Reminders />} />
               <Route path="/team" element={<Team />} />
               <Route path="/settings/billing" element={<LegacyBillingRedirect />} />
               <Route path="/admin" element={<Admin />} />

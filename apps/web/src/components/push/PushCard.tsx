@@ -11,7 +11,7 @@ function errMessage(err: unknown): string | undefined {
 }
 
 /** Sozlamalar → Bildirishnomalar: shu qurilmaga push (telefon ekrani tepasidan, ovoz bilan) */
-export function PushCard() {
+export function PushCard({ description }: { description?: string } = {}) {
   const t = useT('push');
   const { state, busy, enable, disable } = usePush();
   const [testing, setTesting] = useState(false);
@@ -26,7 +26,7 @@ export function PushCard() {
           : t('unsupported')
         : state === 'unconfigured'
           ? t('unconfigured')
-          : t('hint');
+          : description ?? t('hint');
 
   const turnOn = async () => {
     try {

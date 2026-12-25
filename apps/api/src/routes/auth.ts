@@ -660,6 +660,10 @@ const demoLoginEnabled = (): boolean => !env.isProd || (env.demoLogin && env.uzu
  */
 const SEED_TELEGRAM_IDS = [DEMO_TELEGRAM_ID, '100000002', '100000003'];
 
+export function isDemoAccount(telegramId: string | null): boolean {
+  return telegramId !== null && SEED_TELEGRAM_IDS.includes(telegramId);
+}
+
 /** Demo foydalanuvchi uchun kompaniya + sinov obunasi (a'zolik bo'lmasa) */
 async function ensureDemoCompany(userId: string): Promise<void> {
   const membership = await prisma.membership.findFirst({

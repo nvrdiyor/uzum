@@ -154,6 +154,7 @@ async function deliverNotifications(bot: Bot<BotContext>): Promise<void> {
     where: {
       sentAt: null,
       readAt: null,
+      channel: { not: 'reminder' }, // Eslatmalarni API ishchisi yuboradi va qayta urinadi.
       createdAt: { gte: new Date(Date.now() - NOTIFY_MAX_AGE_MS) },
     },
     orderBy: { createdAt: 'asc' },

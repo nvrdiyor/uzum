@@ -56,6 +56,7 @@ registerNamespace('common', {
     'nav.referral': 'Hamkorlik dasturi',
     'nav.pricing': 'Tariflar',
     'nav.settings': 'Sozlamalar',
+    'nav.reminders': 'Eslatmalar',
     'nav.admin': 'Administrator',
     'nav.team': 'Jamoa',
     // Profil menyusi (yuqori panel)
@@ -225,6 +226,7 @@ registerNamespace('common', {
     'nav.referral': 'Партнёрская программа',
     'nav.pricing': 'Тарифы',
     'nav.settings': 'Настройки',
+    'nav.reminders': 'Напоминания',
     'nav.admin': 'Администратор',
     'nav.team': 'Команда',
     'menu.user': 'Пользователь',
@@ -386,6 +388,7 @@ registerNamespace('common', {
     'nav.referral': 'Referral program',
     'nav.pricing': 'Pricing',
     'nav.settings': 'Settings',
+    'nav.reminders': 'Reminders',
     'nav.admin': 'Admin',
     'nav.team': 'Team',
     'menu.user': 'User',

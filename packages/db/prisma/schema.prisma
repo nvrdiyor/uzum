@@ -44,6 +44,7 @@ model User {
   sessions        Session[]
   loginCodes      LoginCode[]
   notifications   Notification[]
+  reminders       Reminder[]
   pushSubscriptions PushSubscription[]
   auditLogs       AuditLog[]
   referralBonuses ReferralBonus[] @relation("BonusReferrer")
@@ -833,6 +834,23 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+}
+
+model Reminder {
+  id            String    @id @default(cuid())
+  userId        String
+  body          String
+  dueAt         DateTime
+  notifiedAt    DateTime?
+  nextAttemptAt DateTime?
+  attempts      Int       @default(0)
+  telegramSent  Boolean   @default(false)
+  pushSent      Boolean   @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, notifiedAt, dueAt])
+  @@index([nextAttemptAt])
 }
 
 // ─────────────────────────── Qo'llab-quvvatlash ───────────────────────────

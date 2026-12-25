@@ -2817,6 +2817,13 @@ export interface ReferralResponse {
 
 // ─────────────────────────── Bildirishnomalar ───────────────────────────
 
+export interface ReminderRow {
+  id: string;
+  body: string;
+  dueAt: string;
+  notifiedAt: string | null;
+}
+
 export interface NotificationRow {
   id: string;
   type: 'info' | 'success' | 'warning' | 'danger';

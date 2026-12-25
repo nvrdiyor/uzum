@@ -113,7 +113,7 @@ export interface ViewTemplate {
 }
 
 /** Har bir shablonga ochiq sahifalar: o'z sozlamasi, tariflar, hamkorlik dasturi */
-export const VIEW_ALWAYS_PAGES: readonly string[] = ['/settings', '/pricing', '/referral'];
+export const VIEW_ALWAYS_PAGES: readonly string[] = ['/settings', '/pricing', '/referral', '/reminders'];
 
 export const VIEW_TEMPLATES: Record<MemberView, ViewTemplate> = {
   warehouse: {
