@@ -349,6 +349,7 @@ export const VIEW_API_RULES: readonly ApiRule[] = [
   ['GET', '/warehouse/turnover', 'stocks'],
   ['GET', '/export/stocks', 'stocks', true],
   ['GET', '/export/warehouse', 'stocks', true],
+  ['GET', '/planner/budget', 'planner', true],
   ['*', '/planner/*', 'planner'],
   ['GET', '/export/planner', 'planner', true],
   ['*', '/warehouse/shipments/automation/*', 'shipments', true],

@@ -57,6 +57,7 @@ import { api } from '@/lib/api';
 import { useFeature } from '@/store/session';
 import { usePeriodQuery } from '@/store/ui';
 import { cn, downloadBlob } from '@/lib/utils';
+import { Budget } from '@/components/planner/Budget';
 import { useCanFetch, useSeesMoney } from '@/lib/view';
 import { registerNamespace, useFormat, useT } from '@/i18n';
 
@@ -1002,6 +1003,8 @@ function PlannerFull() {
           loading={planner.isLoading}
         />
       </StatGrid>
+
+      {money && <Budget key={q.storeId} storeId={q.storeId} />}
 
       {/* ── Jadval: hisob parametrlari sarlavhada, holat yorliqlari va qidiruv — bevosita jadval ustida ── */}
       <Card>

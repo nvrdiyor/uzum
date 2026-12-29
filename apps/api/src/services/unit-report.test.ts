@@ -90,6 +90,9 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   const promo = promos.promos[0]?.rows.find(row => row.skuId === item.id);
   assert.equal(promo?.profitNow, first.netProfit);
   assert.equal(promo?.profitPromo, 13300);
+  const forecast = await (await get('/debts/forecast')).json() as { rows: unknown[] };
+  assert.deepEqual(forecast.rows, []);
+  await get('/planner/budget');
   const products = await (await get('/products/profit' + period)).json() as { totals: { netProfit: number } };
   assert.equal(products.totals.netProfit, 98000);
   const book = new ExcelJS.Workbook();

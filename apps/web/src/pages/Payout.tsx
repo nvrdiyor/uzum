@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { CashForecast } from '@/components/finance/CashForecast';
+import { useSeesMoney } from '@/lib/view';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -383,6 +385,8 @@ registerNamespace('payout', {
 });
 
 export default function Payout() {
+  const seesMoney = useSeesMoney();
+  const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const t = useT('payout');
   const f = useFormat();
   const q = usePeriodQuery();
@@ -430,6 +434,7 @@ export default function Payout() {
         {/* To'rtta kartochka o'rniga bitta bosh blok: tayyor pul, eng yaqin ochilish, qulfdagi pul */}
         <PayoutHero totals={data?.totals} hold={hold} loading={isLoading} />
 
+        {data && !q.storeId && seesMoney && <CashForecast key={scope} plan={data.plan} />}
         {data && data.instant.checks.length > 0 ? (
           <InstantCard
             instant={data.instant}

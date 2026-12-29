@@ -1633,6 +1633,24 @@ export interface PlannerRow {
   seasonQty: number;
 }
 
+export interface BudgetCandidate {
+  skuId: string;
+  sku: string;
+  title: string;
+  maxQty: number;
+  unitCost: number;
+  unitProfit: number;
+  critical: boolean;
+  daysLeft: number | null;
+}
+
+export interface DebtForecast {
+  today: string;
+  rows: { date: string; amount: number }[];
+  approximateRate: boolean;
+  withoutSchedule: number;
+}
+
 export interface PlannerResponse {
   coverDays: number;
   leadDays: number;

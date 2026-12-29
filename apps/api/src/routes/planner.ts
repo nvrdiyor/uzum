@@ -29,6 +29,10 @@ import {
   parseISODate,
   round,
   toISODate,
+  type BudgetCandidate,
+  businessDayStart,
+  toBusinessDate,
+  viewSeesMoney,
   type PlannerDraftResponse,
   type PlannerPreviewResponse,
   type PlannerResponse,
@@ -39,6 +43,9 @@ import {
 import { AppError, ah } from '../lib/errors.js';
 import { companyCtx, requireAuth, requireCompany, requireFeature, requireRole } from '../lib/auth.js';
 import { resolveRange } from '../lib/period.js';
+import { aggregateSalesNet } from '../services/pnl.js';
+import { storageBySku } from '../services/unit-report.js';
+import { effectiveView } from '../lib/views.js';
 import { getStoreIds } from '../services/common.js';
 import { DEMAND_WINDOW_DAYS } from '../services/demand.js';
 import {
@@ -125,6 +132,45 @@ router.get(
     res.json(payload);
   }),
 );
+
+// Budjet brauzerda qoladi. Filtrlardan qat’i nazar do‘konning barcha shoshilinch SKU’larini baholaymiz.
+router.get('/budget', requireFeature('planner'), ah(async (req, res) => {
+  const { company, plan } = companyCtx(req);
+  if (!viewSeesMoney(effectiveView(req.ctx?.membership))) throw AppError.forbidden();
+  const { storeId } = resolveRange(req, plan);
+  const storeIds = await getStoreIds(company.id, storeId);
+  const end = addDays(businessDayStart(toBusinessDate(new Date())), 1);
+  const start = addDays(end, -30);
+  const [data, sales, storage] = await Promise.all([
+    loadPlanData(company.id, storeIds),
+    aggregateSalesNet(company.id, storeIds, start, end, storeId),
+    storageBySku(storeIds, start, end),
+  ]);
+  const rows: BudgetCandidate[] = [];
+  let skipped = 0;
+  for (const row of data.rows.values()) {
+    if (!dueNow(row)) continue;
+    const info = data.catalog.get(row.skuId);
+    const agg = sales.get(row.skuId);
+    if (!info || info.purchasePrice <= 0 || !agg?.units || agg.cogs <= 0) {
+      skipped++;
+      continue;
+    }
+    const unitCost = Math.ceil(info.purchasePrice + info.extraCost);
+    // Oxirgi 30 kunlik sotuvdagi tannarxni yangi xarid qiymati bilan almashtiramiz.
+    const unitProfit = Math.floor((agg.netProfit + agg.cogs + agg.otherCost -
+      (storage.get(row.skuId)?.amount ?? 0)) / agg.units - unitCost);
+    if (unitCost <= 0 || unitProfit <= 0) {
+      skipped++;
+      continue;
+    }
+    rows.push({
+      skuId: row.skuId, sku: row.sku, title: row.title, unitCost, unitProfit,
+      maxQty: row.recommendedQty, critical: row.status === 'critical', daysLeft: row.daysLeft,
+    });
+  }
+  res.json({ rows, skipped });
+}));
 
 // ─────────────────────────── GET /preview — sinov tarifidagi namuna ───────────────────────────
 

@@ -321,7 +321,7 @@ router.get(
      */
     const planDates: Date[] = [];
     const lastRowDate = open.reduce((max, r) => (r.payoutAt > max ? r.payoutAt : max), '');
-    for (let d = nextPayoutDate(tomorrow, schedule); planDates.length < 8; d = nextPayoutDate(addDays(d, 1), schedule)) {
+    for (let d = nextPayoutDate(tomorrow, schedule); planDates.length < 31; d = nextPayoutDate(addDays(d, 1), schedule)) {
       if (planDates.length >= 3 && toISODate(d) > lastRowDate) break;
       planDates.push(d);
     }

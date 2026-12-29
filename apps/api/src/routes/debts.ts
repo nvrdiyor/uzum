@@ -34,6 +34,8 @@ import {
   debtUsage,
   toBusinessDate,
   viewSeesMoney,
+  dayDiff,
+  type DebtForecast,
   type DebtChannel,
   type DebtCreateInput,
   type DebtCurrency,
@@ -380,6 +382,36 @@ async function assertDebtRoom(companyId: string, isOwner: boolean, creating = tr
   if (total >= DEBT_LIMITS.maxDebtsTotal)
     throw AppError.badRequest(`Qarzlar soni chegarasi (arxiv bilan) — ${DEBT_LIMITS.maxDebtsTotal} ta. Keraksizlarini o‘chiring`);
 }
+
+// Faqat joriy a’zoga ko‘rinadigan qarzlarning to‘lanmagan qismi. Ism va izohlar yuborilmaydi.
+router.get('/forecast', ah(async (req, res) => {
+  const day = today();
+  const rows = await prisma.debt.findMany({ where: visibleWhere(req, { archivedAt: null }), include: { entries: true } });
+  const amounts = new Map<string, number>();
+  const rates = new Map<string, number>([['UZS', 1]]);
+  let approximateRate = false;
+  let withoutSchedule = 0;
+  for (const row of rows) {
+    const { summary, analysis } = summarize(row, day);
+    if (summary.calc.state !== 'active') continue;
+    if (!analysis.schedule.some(s => s.payment > 0)) withoutSchedule++;
+    const currency = summary.terms.currency;
+    let rate = rates.get(currency);
+    if (rate === undefined) {
+      const fx = await getRate(currency);
+      rate = fx.rate;
+      rates.set(currency, rate);
+      if (fx.source === 'fallback') approximateRate = true;
+    }
+    for (const entry of analysis.schedule) {
+      if (entry.payment <= 0 || dayDiff(day, entry.date) >= 30) continue;
+      const date = entry.date < day ? day : entry.date;
+      amounts.set(date, (amounts.get(date) ?? 0) + Math.round(entry.payment * rate));
+    }
+  }
+  res.json({ today: day, rows: [...amounts].map(([date, amount]) => ({ date, amount })),
+    approximateRate, withoutSchedule } satisfies DebtForecast);
+}));
 
 /** GET / — qarzlar ro'yxati va jamlar (eng shoshilinchi birinchi) */
 router.get(
