@@ -111,6 +111,12 @@ registerNamespace('productProfit', {
     'row.otherCost': 'Qadoq va boshqa',
     'row.tax': 'Soliq',
     'row.ads': 'Reklama',
+    'ad.share': 'Reklama ulushi',
+    'ad.limit': 'Zararsizlik chegarasi',
+    'ad.before': 'Reklamagacha foyda',
+    'ad.loss': 'Reklama xarajati mahsulot foydasidan oshdi.',
+    'ad.negative': 'Reklamasiz ham foyda qolmaydi.',
+    'ad.hint': 'Ulush butun tushumdan hisoblanadi. Chegaraga do‘konning umumiy xarajatlari kirmaydi.',
     'row.netProfit': 'Sof foyda',
     'card.noCost': 'Tannarx kiritilmagan — foyda haqiqiydan katta ko‘rinadi',
     'card.setCost': 'Tannarx kiritish',
@@ -206,6 +212,12 @@ registerNamespace('productProfit', {
     'row.otherCost': 'Упаковка и пр.',
     'row.tax': 'Налог',
     'row.ads': 'Реклама',
+    'ad.share': 'Доля рекламы',
+    'ad.limit': 'Порог безубыточности',
+    'ad.before': 'Прибыль до рекламы',
+    'ad.loss': 'Реклама превысила прибыль товара.',
+    'ad.negative': 'Даже без рекламы прибыли нет.',
+    'ad.hint': 'Доля от всей выручки. Порог не включает общие расходы магазина.',
     'row.netProfit': 'Чистая прибыль',
     'card.noCost': 'Себестоимость не указана — прибыль выглядит больше реальной',
     'card.setCost': 'Указать себестоимость',
@@ -301,6 +313,12 @@ registerNamespace('productProfit', {
     'row.otherCost': 'Packaging etc.',
     'row.tax': 'Tax',
     'row.ads': 'Ads',
+    'ad.share': 'Ad spend share',
+    'ad.limit': 'Break-even limit',
+    'ad.before': 'Profit before ads',
+    'ad.loss': 'Ads exceeded product profit.',
+    'ad.negative': 'No profit even before ads.',
+    'ad.hint': 'Share of total revenue. The limit excludes store overhead.',
     'row.netProfit': 'Net profit',
     'card.noCost': 'No cost price — profit looks higher than it is',
     'card.setCost': 'Set cost price',
@@ -1414,6 +1432,26 @@ export function ProfitCard({
       <div className={cn('pb-4 pt-2', pad)}>
         <SplitStrip parts={splitParts(row, t)} />
       </div>
+
+      {row.revenue > 0 && row.ads > 0 && (
+        <div className={cn('pb-4', pad)}>
+          <div className="rounded-xl bg-surface-2/70 p-3 text-xs text-muted">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>{t('ad.share')} <b className="tnum text-ink">{f.pct(pct(row.ads, row.revenue), 2)}</b></span>
+              {!noCost && <span>{t('ad.limit')} <b className="tnum text-ink">
+                {f.pct(pct(Math.max(0, row.netProfit + row.ads), row.revenue), 2)}
+              </b></span>}
+            </div>
+            {!noCost && (
+              <>
+                <p className="mt-2">{t('ad.before')} <b className="tnum text-ink">{f.money(row.netProfit + row.ads)}</b></p>
+                {loss && <p className="mt-1 font-medium text-danger-ink">{t(row.netProfit + row.ads <= 0 ? 'ad.negative' : 'ad.loss')}</p>}
+                <p className="mt-1 leading-relaxed">{t('ad.hint')}</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {multi && (embedded || showVariants) ? (
         <div className={cn('pb-4', pad)}>

@@ -44,6 +44,7 @@ import {
   type TopProductRow,
 } from '@savdoiq/shared';
 import { ah } from '../lib/errors.js';
+import { factorNames, profitDecline } from '../services/profit-change.js';
 import { companyCtx, requireAuth, requireCompany } from '../lib/auth.js';
 import { resolveRange } from '../lib/period.js';
 import {
@@ -920,6 +921,20 @@ router.get(
       stockValue,
       compare: range.compare,
     });
+
+    const decline = previous && seesMoney ? profitDecline(cur, costs, prev, prevCosts) : null;
+    if (decline) {
+      const reasons = decline.drivers.slice(0, 2).map(d => factorNames[d.key] + ' −' + money(d.amount));
+      insights.unshift({
+        id: 'profit_drop', level: 'warning', metric: 'netProfit',
+        title: 'Sof foyda ' + money(decline.decline) + 'ga kamaydi',
+        body: 'Taqqoslash davriga nisbatan eng katta salbiy ta’sir. ' + reasons.join(' · ') +
+          '. Boshqa o‘zgarishlar farqni qisman qoplashi mumkin. ' +
+          (decline.drivers[0]?.key === 'marketing' ? 'Mahsulotlar bo‘yicha reklama ulushini tekshiring.' : 'Moliya bo‘limida xarajatlarni solishtiring.'),
+        link: decline.drivers[0]?.key === 'marketing' ? '/product-profit' : '/finance',
+      });
+      insights.splice(6);
+    }
 
     const payload: DashboardResponse = {
       period: range.period,

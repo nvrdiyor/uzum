@@ -214,6 +214,7 @@ export interface DigestData {
   units: DigestMetric;
   returnRate: DigestMetric;
   top: DigestTopRow[];
+  worstLoss?: { name: string; loss: number; ads: number };
   /** Buyurtma kerak SKU'lar — Rejalashtiruvchidagi "Kritik" + "Tugayapti"; tarifda bo'lim yopiq bo'lsa null */
   reorder: number | null;
   /** Davrda yozilgan va hali javob berilmagan 1–3★ sharhlar */
@@ -419,6 +420,14 @@ async function buildWeekly(company: DigestCompany, plan: PlanId, due: DigestDue)
     units: metric(cur.units, was(prev.units)),
     returnRate: { value: curReturns.returned.rate, delta: returnDelta },
     top: topByProfit(dashboardTop(cur, catalog, adBySku)),
+    worstLoss: [...cur.bySku].flatMap(([id, row]) => {
+      const info = catalog.get(id);
+      const ads = adBySku.get(id) ?? 0;
+      const loss = round(ads - row.netProfit);
+      return info && row.units > 0 && loss > 0
+        ? [{ name: info.sku, loss, ads: Math.max(0, ads) }]
+        : [];
+    }).sort((a, b) => b.loss - a.loss)[0],
     reorder,
     unansweredNegative: unanswered,
     finality: null,
@@ -726,6 +735,15 @@ export function renderDigest(d: DigestData, lang: Lang): RenderedDigest {
     '',
   );
 
+  if (d.worstLoss) {
+    const { name, loss, ads } = d.worstLoss;
+    const action = {
+      uz: ads >= loss ? 'Reklama ulushini tekshiring.' : 'Narx va tannarxni tekshiring.',
+      ru: ads >= loss ? 'Проверьте долю рекламы.' : 'Проверьте цену и себестоимость.',
+      en: ads >= loss ? 'Check ad spend.' : 'Check price and unit cost.',
+    };
+    lines.push('⚠️ ' + escapeHtml(cut(name)) + ' · <b>−' + money(loss) + '</b>. ' + action[lang], '');
+  }
   if (d.noOrders) lines.push(T.noOrders);
   else if (d.top.length > 0) {
     lines.push(`🏆 <b>${T.top}</b>`);
