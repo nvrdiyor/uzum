@@ -54,7 +54,8 @@ import { SkuSearchInput } from '@/components/products/SkuSearchInput';
 import { CostCoverage } from '@/components/trust/CostCoverage';
 import { DataFreshness } from '@/components/trust/DataFreshness';
 import { api } from '@/lib/api';
-import { useFeature } from '@/store/session';
+import { useFeature, useSession } from '@/store/session';
+import { MarketData } from '@/components/competitors/MarketData';
 import { usePeriodQuery } from '@/store/ui';
 import { registerNamespace, useFormat, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -253,6 +254,7 @@ export default function PriceMap() {
    * yuborilmaydi — qulf ostida xira namuna (components/competitors/priceMapSample.ts).
    */
   const access = useFeature('price_map');
+  const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const pq = usePeriodQuery();
   const [params] = useSearchParams();
   const [searchRaw, setSearchRaw] = useState(params.get('search') ?? '');
@@ -315,6 +317,7 @@ export default function PriceMap() {
           </div>
         }
       >
+        {access === 'full' && <MarketData key={scope} />}
         {query.isError ? (
           <Card>
             <ErrorState

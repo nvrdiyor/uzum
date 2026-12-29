@@ -17,6 +17,8 @@ import { registerNamespace, useFormat, useT } from '@/i18n';
 import { usePeriodQuery } from '@/store/ui';
 import { FilterBar } from '@/components/filters';
 import { ChartCard, TrendChart } from '@/components/charts';
+import { useSession } from '@/store/session';
+import { Traffic } from '@/components/funnel/Traffic';
 import { LossFunnel } from '@/components/funnel/LossFunnel';
 import { LossReasonsCard } from '@/components/funnel/LossReasonsCard';
 import { LostValueCard } from '@/components/funnel/LostValueCard';
@@ -224,6 +226,7 @@ export default function Funnel() {
   const t = useT('funnel');
   const f = useFormat();
   const q = usePeriodQuery();
+  const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const [filter, setFilter] = useState<RowFilter>('all');
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -441,12 +444,14 @@ export default function Funnel() {
   ];
 
   const isEmpty = totals.ordered === 0;
+  const trafficKey = ['sq-traffic', scope, q.storeId ?? 'all', data.period.from, data.period.to].join(':');
 
   return (
     <>
       {header}
       <FilterBar />
 
+      <Traffic key={trafficKey} storageKey={trafficKey} data={data} />
       {isEmpty ? (
         <Card>
           <EmptyState icon={<ShoppingBag className="h-6 w-6" />} title={t('empty.title')} hint={t('empty.hint')} />
