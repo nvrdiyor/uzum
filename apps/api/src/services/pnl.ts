@@ -320,29 +320,42 @@ export async function getAdFeesBySku(
       date: { gte: from, lt: toExclusive },
       ...storeScope(storeIds, storeId),
     },
-    select: { amount: true, note: true },
+    select: { amount: true, note: true, storeId: true },
   });
 
+  // Uzum ID bir nechta do‘konda qaytarilishi mumkin. Do‘konli to‘lov
+  // faqat shu do‘konning SKU’lariga, umumiy to‘lov esa bir marta bo‘linadi.
+  const key = (store: string | null, pid: string) => JSON.stringify([store, pid]);
   const byProduct = new Map<string, number>();
+  const productIds = new Set<string>();
   for (const r of rows) {
     const pid = adProductId(r.note);
-    if (pid) byProduct.set(pid, (byProduct.get(pid) ?? 0) + r.amount);
+    if (!pid) continue;
+    productIds.add(pid);
+    const k = key(r.storeId, pid);
+    byProduct.set(k, (byProduct.get(k) ?? 0) + r.amount);
   }
   if (byProduct.size === 0) return out;
 
   const skus = await prisma.sku.findMany({
-    where: { storeId: { in: storeIds }, product: { uzumProductId: { in: [...byProduct.keys()] } } },
-    select: { id: true, product: { select: { uzumProductId: true } } },
+    where: { storeId: { in: storeIds }, product: { uzumProductId: { in: [...productIds] } } },
+    select: { id: true, storeId: true, product: { select: { uzumProductId: true } } },
+    orderBy: { id: 'asc' },
   });
   const skusOf = new Map<string, string[]>();
   for (const s of skus) {
     const pid = s.product.uzumProductId;
     if (!pid) continue;
-    skusOf.set(pid, [...(skusOf.get(pid) ?? []), s.id]);
+    for (const k of [key(s.storeId, pid), key(null, pid)]) {
+      if (!byProduct.has(k)) continue;
+      const ids = skusOf.get(k) ?? [];
+      ids.push(s.id);
+      skusOf.set(k, ids);
+    }
   }
 
-  for (const [pid, amount] of byProduct) {
-    const ids = skusOf.get(pid) ?? [];
+  for (const [k, amount] of byProduct) {
+    const ids = skusOf.get(k) ?? [];
     if (ids.length === 0) continue;
     const weights = ids.map((id) => Math.max(0, revenueBySku.get(id) ?? 0));
     const sold = weights.some((w) => w > 0);

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { ChevronLeft, Lock, Rocket, ShieldCheck } from '@/components/icons';
+import { ChevronLeft, ChevronDown, ChevronUp, Lock, Rocket, ShieldCheck, SlidersHorizontal, Eye, EyeOff, Star, Search, Check } from '@/components/icons';
 import { useNavGroups } from '@/lib/view';
 import { useT } from '@/i18n';
 import { useUi } from '@/store/ui';
@@ -10,6 +10,7 @@ import { prefetchPage } from '@/lib/lazyPage';
 import { getPlan } from '@savdoiq/shared';
 import { BrandLogo } from '@/components/brand/Logo';
 import { hasNestedNavItem } from '@/lib/nav';
+import { changeMenu, defaultMenu, menuGroups, parseMenu, type MenuPrefs } from '@/lib/menu';
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
@@ -45,13 +46,37 @@ function PlanCard() {
   );
 }
 
-export function SidebarContent({ onNavigate, top }: { onNavigate?: () => void; top?: ReactNode }) {
+type SidebarProps = { onNavigate?: () => void; top?: ReactNode };
+
+export function SidebarContent(props: SidebarProps) {
+  const storageKey = useSession(s => 'sq-menu-v1:' + s.me?.user.id + ':' + s.me?.company?.id);
+  return <Menu key={storageKey} storageKey={storageKey} {...props} />;
+}
+
+function Menu({ onNavigate, top, storageKey }: SidebarProps & { storageKey: string }) {
   const t = useT('common');
-  const rail = useUi((s) => s.rail);
+  const collapsed = useUi((s) => s.rail);
+  const rail = !onNavigate && collapsed;
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [prefs, setPrefs] = useState<MenuPrefs>(() => {
+    try { return parseMenu(localStorage.getItem(storageKey)); } catch { return defaultMenu; }
+  });
+  function save(next: MenuPrefs) {
+    setPrefs(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* private browser */ }
+  }
   const toggleRail = useUi((s) => s.toggleRail);
   const features = useSession((s) => s.me?.features);
   // Ko'rinish shablonida yopiq sahifalar menyuda ham ko'rinmaydi (lib/view.ts)
-  const groups = useNavGroups();
+  const allowed = useNavGroups();
+  const groups = menuGroups(allowed, prefs, rail ? '' : query, !rail && editing, t);
+  const action = 'focusable flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-25';
+  function simpleMenu() {
+    const paths = allowed.flatMap(g => g.items).filter(item => !item.primary &&
+      !['/settings', '/stocks', '/cost-price', '/product-profit', '/reminders'].includes(item.to));
+    save({ ...defaultMenu, hidden: paths.map(item => item.to) });
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -78,8 +103,31 @@ export function SidebarContent({ onNavigate, top }: { onNavigate?: () => void; t
       </div>
 
       {top}
+      {!rail && (
+        <div className="mx-3 mb-2 space-y-2">
+          <div className="flex items-center gap-1">
+            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-brand">
+              <Search className="h-4 w-4 shrink-0 text-muted" />
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }}
+                placeholder={t('menu.search')} aria-label={t('menu.search')}
+                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
+            </label>
+            <button type="button" className={cn(action, editing && 'bg-brand/10 text-brand-ink')}
+              aria-pressed={editing} title={t(editing ? 'menu.done' : 'menu.edit')} aria-label={t(editing ? 'menu.done' : 'menu.edit')}
+              onClick={() => { setEditing(!editing); setQuery(''); }}>
+              {editing ? <Check className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
+            </button>
+          </div>
+          {editing && <div className="flex flex-wrap justify-between gap-1 text-xs text-brand-ink">
+            <button className="focusable rounded-md px-1 py-1" onClick={simpleMenu}>{t('menu.simple')}</button>
+            <button className="focusable rounded-md px-1 py-1" onClick={() => save(defaultMenu)}>{t('menu.reset')}</button>
+          </div>}
+        </div>
+      )}
 
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 pb-4 pt-1">
+        {!groups.length && <p className="py-4 text-center text-sm text-muted">{t('menu.empty')}</p>}
         {groups.map((group) => (
           <div key={group.titleKey} className="mb-4">
             {!rail ? (
@@ -88,7 +136,33 @@ export function SidebarContent({ onNavigate, top }: { onNavigate?: () => void; t
               <div className="mx-auto mb-2 h-px w-6 bg-line" />
             )}
             <ul className="space-y-px">
-              {group.items.map((item) => {
+              {group.items.map((item, index) => {
+                if (!rail && editing) {
+                  const favorite = prefs.favorites.includes(item.to);
+                  const hidden = prefs.hidden.includes(item.to);
+                  const label = t(item.labelKey);
+                  const change = (mode: Parameters<typeof changeMenu>[2]) => save(changeMenu(prefs, item.to, mode, group.items));
+                  const buttonLabel = (name: string) => t('menu.' + name) + ' · ' + label;
+                  return (
+                    <li key={item.to} className="rounded-lg border border-line bg-surface px-2 py-1 text-sm">
+                      <p className={cn('break-words px-1 pt-1 font-medium', hidden ? 'text-muted line-through' : 'text-ink')}>{label}</p>
+                      <div className="flex items-center justify-between">
+                        <button className={cn(action, favorite && 'text-brand-ink')} aria-pressed={favorite}
+                          title={buttonLabel('favorite')} aria-label={buttonLabel('favorite')} onClick={() => change('favorite')}>
+                          <Star className={cn('h-4 w-4', favorite && 'fill-current')} />
+                        </button>
+                        <button className={action} aria-label={buttonLabel(hidden ? 'show' : 'hide')}
+                          title={buttonLabel(hidden ? 'show' : 'hide')} onClick={() => change('hide')}>
+                          {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                        <button className={action} aria-label={buttonLabel('up')} title={buttonLabel('up')}
+                          disabled={index === 0 || !!query} onClick={() => change('up')}><ChevronUp className="h-4 w-4" /></button>
+                        <button className={action} aria-label={buttonLabel('down')} title={buttonLabel('down')}
+                          disabled={index === group.items.length - 1 || !!query} onClick={() => change('down')}><ChevronDown className="h-4 w-4" /></button>
+                      </div>
+                    </li>
+                  );
+                }
                 const access = item.feature ? (features?.[item.feature] ?? 'off') : 'full';
                 const locked = access !== 'full';
                 return (
@@ -96,7 +170,7 @@ export function SidebarContent({ onNavigate, top }: { onNavigate?: () => void; t
                     <NavLink
                       to={item.to}
                       end={hasNestedNavItem(item.to)}
-                      onClick={onNavigate}
+                      onClick={() => { setQuery(''); onNavigate?.(); }}
                       // Sahifa fayli bosishdan oldin kelib turadi — ochilish kutishsiz
                       onMouseEnter={() => prefetchPage(item.to)}
                       onTouchStart={() => prefetchPage(item.to)}

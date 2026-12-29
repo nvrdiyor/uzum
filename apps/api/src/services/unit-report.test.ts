@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import ExcelJS from 'exceljs';
+import { addDays, toBusinessDate, type PromosResponse, type UnitEconomicsResponse } from '@savdoiq/shared';
+
+test('Uzum ad costs agree across SKU, product, promotions and Excel', async (suite) => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const directory = mkdtempSync(join(tmpdir(), 'savdoiq-pnl-'));
+  const dbPath = join(directory, 'test.db');
+  process.env.DATABASE_URL = `file:${dbPath.replaceAll('\\', '/')}`;
+  process.env.NODE_ENV = 'test';
+  process.env.TELEGRAM_BOT_TOKEN = 'unit-test';
+  const sql = spawnSync(process.execPath, [
+    join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff',
+    '--from-empty', '--to-schema-datamodel', join(root, 'packages/db/prisma/schema.prisma'), '--script',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(sql.status, 0, sql.stderr);
+  const database = new DatabaseSync(dbPath);
+  database.exec(sql.stdout);
+  database.close();
+
+  const { prisma } = await import('@savdoiq/db');
+  const { createApp } = await import('../app.js');
+  const { createSession } = await import('../lib/auth.js');
+  const server = createApp().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  suite.after(async () => {
+    await new Promise<void>((done, reject) => server.close(error => error ? reject(error) : done()));
+    await prisma.$disconnect();
+    rmSync(directory, { recursive: true });
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}/api/v1`;
+  const owner = await prisma.user.create({ data: { telegramId: 'owner-test', botChatId: 'owner-chat', referralCode: 'owner' } });
+
+  const company = await prisma.company.create({ data: { name: 'Shop', onboarded: true } });
+  const companyId = company.id;
+  await prisma.membership.create({ data: { companyId, userId: owner.id } });
+  await prisma.subscription.create({ data: { companyId, plan: 'vip', expiresAt: addDays(new Date(), 30) } });
+  const token = (await createSession(owner.id)).token;
+  async function get(path: string) {
+    const res = await fetch(base + path, { headers: { Authorization: 'Bearer ' + token } });
+    assert.equal(res.status, 200, path + ' ' + res.status);
+    return res;
+  }
+  const now = new Date();
+  const day = toBusinessDate(now);
+  const period = '?from=' + day + '&to=' + day;
+  const store = await prisma.store.create({ data: { companyId, title: 'Main' } });
+  const storeId = store.id;
+  async function merchandise(id: string, sku: string) {
+    const product = await prisma.product.create({ data: { storeId: id, title: sku, uzumProductId: '123456' } });
+    return prisma.sku.create({ data: { storeId: id, productId: product.id, sku, title: sku,
+      price: 100000, purchasePrice: 50000, commissionPct: 15, extraCost: 1000,
+      promoOffered: true, promoName: 'Sale', promoPrice: 90000 } });
+  }
+  const item = await merchandise(storeId, 'Mouse');
+  const second = await prisma.store.create({ data: { companyId, title: 'Second' } });
+  const twin = await merchandise(second.id, 'Twin');
+  const sale = { qty: 2, revenue: 200000, sellPrice: 100000, purchasePrice: 50000, commission: 30000,
+    logistics: 10000, payout: 160000, otherCost: 2000, netProfit: 56000, orderedAt: now };
+  for (const row of [item, twin]) {
+    await prisma.order.create({ data: { storeId: row.storeId, orderedAt: now, status: 'delivered',
+      deliveredAt: now, items: { create: { ...sale, skuId: row.id } } } });
+  }
+  await prisma.expense.createMany({ data: [
+    { source: 'uzum', amount: 14000 }, { source: 'uzum-payout', amount: 2000 },
+  ].map(fee => ({ ...fee, companyId, storeId, date: now, category: 'marketing', note: 'tovar IDsi — 123456' })) });
+  const result = await (await get('/unit' + period)).json() as UnitEconomicsResponse;
+  const first = result.rows.items.find(row => row.skuId === item.id)!;
+  assert.equal(first.netProfit, 21000);
+  assert.equal(first.margin, 21);
+  assert.equal(first.totalProfit, 42000);
+  assert.equal(result.totals.profit, 98000);
+  assert.equal(result.rows.items.find(row => row.skuId === twin.id)?.netProfit, 28000);
+  const product = await (await get('/products/' + item.productId + period)).json() as {
+    unit: { netProfit: number }; series: { profit: number }[];
+  };
+  assert.equal(product.unit.netProfit, first.netProfit);
+  assert.equal(product.series.at(-1)?.profit, 42000);
+  const promos = await (await get('/marketing/promos')).json() as PromosResponse;
+  const promo = promos.promos[0]?.rows.find(row => row.skuId === item.id);
+  assert.equal(promo?.profitNow, first.netProfit);
+  assert.equal(promo?.profitPromo, 13300);
+  const products = await (await get('/products/profit' + period)).json() as { totals: { netProfit: number } };
+  assert.equal(products.totals.netProfit, 98000);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await (await get('/export/unit-economics' + period)).arrayBuffer());
+  const sheet = book.worksheets[0]!;
+  const line = sheet.getRows(1, sheet.rowCount)?.find(row => row.getCell(1).value === item.sku);
+  assert.equal(line?.getCell(11).value, first.netProfit);
+  assert.equal(line?.getCell(16).value, first.totalProfit);
+});

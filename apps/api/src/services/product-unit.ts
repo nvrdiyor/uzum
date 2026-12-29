@@ -29,7 +29,7 @@ export type StorageEstimates = Map<string, { fee30d: number | null; feeToday: nu
 /** Davr sotuvidan unit-iqtisodga kerakli qism (`aggregateSales` / `aggregateSalesNet` qiymati) */
 export type UnitSales = ReadonlyMap<
   string,
-  Pick<SalesAgg, 'units' | 'revenue' | 'commission' | 'logistics' | 'cogs' | 'returns'>
+  Pick<SalesAgg, 'units' | 'revenue' | 'commission' | 'logistics' | 'cogs' | 'returns'> & { otherCost?: number; adFee?: number }
 >;
 
 /**
@@ -82,6 +82,8 @@ export async function productUnitInput(
   let logistics = 0;
   let cogs = 0;
   let returns = 0;
+  let ads = 0;
+  let extras = 0;
   for (const s of skus) {
     const agg = sales.get(s.id);
     units += agg?.units ?? 0;
@@ -90,6 +92,8 @@ export async function productUnitInput(
     logistics += agg?.logistics ?? 0;
     cogs += agg?.cogs ?? 0;
     returns += agg?.returns ?? 0;
+    ads += agg?.adFee ?? 0;
+    extras += agg?.otherCost ?? (agg?.units ?? 0) * s.extraCost;
   }
   const avgExtra = skus.length ? skus.reduce((s, x) => s + x.extraCost, 0) / skus.length : 0;
   /** Uzumning o'zi bergan oylik saqlash to'lovi (bo'lmasa 0) */
@@ -140,8 +144,9 @@ export async function productUnitInput(
      */
     storagePerDay: round(avgStoragePerItem > 0 ? avgStoragePerItem / 30 : storageEstimate),
     storageDays: 30,
-    packaging: 0,
-    otherCost: round(avgExtra),
+    // Qo‘shimcha xarajat sarmoyaga kiradi, reklama esa faqat foydadan ayriladi.
+    packaging: round(units ? extras / units : avgExtra),
+    otherCost: units ? round(ads / units) : 0,
     taxPct: ctx.taxRate ?? DEFAULTS.taxPct,
     buyoutPct: units + returns > 0 ? round(pct(units, units + returns)) : DEFAULTS.buyoutPct,
     returnLogistics: 0,

@@ -23,18 +23,13 @@ import { Router } from 'express';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import type { Workbook, Worksheet } from 'exceljs';
+import { unitReport } from '../services/unit-report.js';
 import { prisma } from '@savdoiq/db';
 import {
-  DEFAULTS,
   classifyAbc,
-  logisticsFee,
-  storageFeePerDay,
-  storageTariffKind,
-  turnoverDays,
   parseSkuQuery,
   pct,
   round,
-  safeDiv,
   toISODate,
   toBusinessDate,
   type DeliveryType,
@@ -922,32 +917,6 @@ router.get(
 
 // ─────────────────────────── GET /unit-economics ───────────────────────────
 
-/** Bir donaning omborda turishi shundan uzun hisoblanmaydi (kalkulyatordagi maydon chegarasi bilan bir xil) */
-const UNIT_STORAGE_MAX_DAYS = 365;
-
-/**
- * Bir sotilgan donaga saqlash — Uzum tarifi (shared tariffs.ts, 01.06.2026 dan).
- * Aylanma = Uzum omboridagi (FBO) qoldiq ÷ davrdagi o'rtacha kunlik sotuv; 60
- * kungacha bepul, keyin hajm × stavka har kuni. Dona omborda o'rtacha aylanma
- * kunicha turadi, shuning uchun bir donaga = kunlik to'lov × aylanma (365 kun
- * bilan cheklangan). Davrda sotuv bo'lmasa — bir donaning 30 kunlik to'lovi
- * (ustunning avvalgi "oylik" ma'nosi). Hajm noma'lum yoki FBO qoldiq yo'q — 0.
- *
- * Ilgari: hajm × 120 so'm × 30 kun — o'lchanmagan, ~10 baravar katta stavka,
- * bepul davrsiz (2026-10-24).
- */
-function storagePerSoldUnit(info: SkuInfo, fbo: number, avgDaily: number): number {
-  const turnover = turnoverDays(fbo, avgDaily);
-  const perDay = storageFeePerDay({
-    units: 1,
-    volumeL: info.volumeL,
-    turnover,
-    kind: storageTariffKind(info.category),
-  });
-  if (perDay === 0) return 0;
-  return perDay * (Number.isFinite(turnover) ? Math.min(turnover, UNIT_STORAGE_MAX_DAYS) : 30);
-}
-
 router.get(
   '/unit-economics',
   requireFeature('unit_economics'),
@@ -955,14 +924,7 @@ router.get(
     const { company, plan } = companyCtx(req);
     const range = resolveRange(req, plan);
     const storeIds = await getStoreIds(company.id, range.storeId);
-    const taxRate = company.taxRate;
-    const periodDays = Math.max(1, Math.round((range.toExclusive.getTime() - range.from.getTime()) / 86_400_000));
-
-    const [catalog, sales, stocks] = await Promise.all([
-      getSkuCatalog(storeIds, true),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
-      getLatestStocks(storeIds),
-    ]);
+    const { rows: list, totalRevenue, totalProfit } = await unitReport(company, storeIds, range);
 
     const columns: ColumnDef[] = [
       { header: 'SKU', width: 16 },
@@ -973,7 +935,7 @@ router.get(
       { header: 'Komissiya', width: 14, fmt: 'money' },
       { header: 'Logistika', width: 14, fmt: 'money' },
       { header: 'Saqlash', width: 14, fmt: 'money' },
-      { header: 'Boshqa', width: 14, fmt: 'money' },
+      { header: 'Qo‘shimcha va reklama', width: 22, fmt: 'money' },
       { header: 'Soliq', width: 14, fmt: 'money' },
       { header: 'Sof foyda (1 dona)', width: 18, fmt: 'money' },
       { header: 'Marja', width: 10, fmt: 'percent' },
@@ -983,83 +945,18 @@ router.get(
       { header: 'Jami foyda', width: 16, fmt: 'money', sum: true },
     ];
 
-    const list = [...catalog.values()]
-      .map((info) => {
-        const agg = sales.get(info.id);
-        const units = agg?.units ?? 0;
-        const price = info.price;
-
-        // Haqiqiy sotuvlar bo'lsa — 1 donaga to'g'ri keladigan real xarajat,
-        // aks holda Uzum tarifi (logistika hajmdan) va platforma taxminlari (DEFAULTS).
-        const commission = units > 0 ? safeDiv(agg?.commission ?? 0, units) : (price * (info.commissionPct || DEFAULTS.commissionPct)) / 100;
-        const logistics =
-          units > 0 ? safeDiv(agg?.logistics ?? 0, units) : (logisticsFee(info.volumeL) ?? DEFAULTS.logisticsPerUnit);
-        // Saqlash: Uzum kartochkasidagi oylik to'lov, bo'lmasa — Uzum tarifi bo'yicha (aylanmadan)
-        const storage =
-          info.storagePerItem > 0
-            ? info.storagePerItem
-            : storagePerSoldUnit(info, stocks.get(info.id)?.fbo ?? 0, units / periodDays);
-        const otherCost = info.extraCost + (units > 0 ? safeDiv(agg?.otherCost ?? 0, units) : 0);
-        const tax = (price * taxRate) / 100;
-        const commissionPct = price > 0 ? pct(commission, price) : DEFAULTS.commissionPct;
-
-        const netProfit = price - info.purchasePrice - commission - logistics - storage - otherCost - tax;
-        const investment = info.purchasePrice + otherCost;
-
-        // Nol foyda nuqtasi: o'zgaruvchan foizli xarajatlarni (komissiya + soliq) hisobga olib
-        const variablePct = (commissionPct + taxRate) / 100;
-        const fixedPerUnit = info.purchasePrice + logistics + storage + otherCost;
-        const breakEvenPrice = variablePct >= 1 ? 0 : fixedPerUnit / (1 - variablePct);
-
-        return {
-          info,
-          price,
-          commissionPct,
-          commission,
-          logistics,
-          storage,
-          otherCost,
-          tax,
-          netProfit,
-          margin: pct(netProfit, price),
-          roi: pct(netProfit, investment),
-          breakEvenPrice,
-          units,
-          totalProfit: agg?.netProfit ?? 0,
-          revenue: agg?.revenue ?? 0,
-        };
-      })
-      .filter((r) => r.units > 0 || r.price > 0)
-      .sort((a, b) => b.totalProfit - a.totalProfit);
-
     const rows: Cell[][] = list.slice(0, MAX_ROWS).map((r) => [
-      r.info.sku,
-      r.info.title,
-      round(r.price),
-      round(r.info.purchasePrice),
-      round(r.commissionPct, 2),
-      round(r.commission),
-      round(r.logistics),
-      round(r.storage),
-      round(r.otherCost),
-      round(r.tax),
-      round(r.netProfit),
-      r.margin,
-      r.roi,
-      round(r.breakEvenPrice),
-      r.units,
-      round(r.totalProfit),
+      r.sku, r.title, r.price, r.purchasePrice, r.commissionPct, r.commission,
+      r.logistics, r.storage, r.otherCost, r.tax, r.netProfit, r.margin,
+      r.roi, r.breakEvenPrice, r.unitsSold, r.totalProfit,
     ]);
-
-    const revenueSum = list.reduce((s, r) => s + r.revenue, 0);
-    const profitSum = list.reduce((s, r) => s + r.totalProfit, 0);
 
     const wb = newWorkbook();
     addSheet(wb, {
       name: 'Unit-iqtisod',
       columns,
       rows,
-      totals: totalsRow(columns, rows, { 11: pct(profitSum, revenueSum) }),
+      totals: totalsRow(columns, rows, { 11: pct(totalProfit, totalRevenue) }),
       note: limitNote(list.length),
     });
 

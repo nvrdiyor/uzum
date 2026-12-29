@@ -830,13 +830,18 @@ router.get(
       range.storeId,
     );
 
+    // Tavsiya ham, reyting ham ayni reklama ayrilgan foydani oladi. Davr jami o‘zgarmaydi.
+    const netBySku = new Map([...cur.bySku].map(([id, agg]) =>
+      [id, { ...agg, netProfit: agg.netProfit - (adBySku.get(id) ?? 0) }] as const,
+    ));
+
     // Top mahsulotlar (tushum bo'yicha 8 ta)
-    const topProducts: TopProductRow[] = [...cur.bySku.entries()]
+    const topProducts: TopProductRow[] = [...netBySku.entries()]
       // Katalogda yo'q — o'chirilgan tovar
       .filter(([skuId]) => catalog.has(skuId))
       .map(([skuId, agg]) => {
         const info = catalog.get(skuId);
-        const profit = agg.netProfit - (adBySku.get(skuId) ?? 0);
+        const profit = agg.netProfit;
         return {
           skuId,
           sku: info?.sku ?? '—',
@@ -904,7 +909,7 @@ router.get(
       stocks,
       plan: planData,
       lastSale,
-      bySku: cur.bySku,
+      bySku: netBySku,
       revenue: revenueMetric,
       margin: curMargin,
       returnsRate: curReturns,

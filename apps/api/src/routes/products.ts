@@ -79,7 +79,7 @@ import {
   type SkuInfo,
   type StockInfo,
 } from '../services/common.js';
-import { aggregateSalesNet, investedIn } from '../services/pnl.js';
+import { adProductId, aggregateSalesNet, investedIn } from '../services/pnl.js';
 import { recalcSkuOrderItems } from '../services/item-cost.js';
 import { buildProductProfit } from '../services/product-profit.js';
 import {
@@ -1473,9 +1473,9 @@ router.get(
     const scopedStores = [product.storeId];
     const seriesFrom = businessDayStart(lastDays(DETAIL_DAYS)[0] ?? toBusinessDate(new Date()));
 
-    const [sales, planData, avgDaily, lastSale, storeTitles, orderRows, snapshots, reviewRows, taxCompany, buyout, returnsStats] =
+    const [sales, planData, avgDaily, lastSale, storeTitles, orderRows, snapshots, reviewRows, taxCompany, buyout, returnsStats, adRows] =
       await Promise.all([
-        aggregateSalesNet(company.id, scopedStores, range.from, range.toExclusive),
+        aggregateSalesNet(company.id, scopedStores, range.from, range.toExclusive, product.storeId),
         // Ro'yxat va Rejalashtiruvchi bilan bir xil hisob (kompaniyaning yetkazish muddati)
         loadPlanData(company.id, scopedStores, { cover: q.cover }),
         // Faqat sotuvi yo'q / arxivdagi SKU holati uchun (harakatsiz, tugagan) — skuStockStatus
@@ -1512,6 +1512,14 @@ router.get(
         prisma.company.findUnique({ where: { id: company.id }, select: { taxRate: true } }),
         getBuyoutBySku(scopedStores, range.from, range.toExclusive, skuIds),
         getProductReturns(scopedStores, skuIds, range.from, range.toExclusive),
+        product.uzumProductId ? prisma.expense.findMany({
+          where: {
+            companyId: company.id, storeId: product.storeId, category: 'marketing',
+            source: { not: 'uzum-payout' }, date: { gte: seriesFrom },
+            note: { contains: product.uzumProductId },
+          },
+          select: { date: true, amount: true, note: true },
+        }) : Promise.resolve([]),
       ]);
 
     const stocks = planData.stocks;
@@ -1580,6 +1588,11 @@ router.get(
         set.add(it.orderId);
         ordersPerDay.set(key, set);
       }
+    }
+    for (const ad of adRows) {
+      if (adProductId(ad.note) !== product.uzumProductId) continue;
+      const point = seriesMap.get(toBusinessDate(ad.date));
+      if (point) point.profit -= ad.amount;
     }
     const series = days.map((date) => {
       const row = seriesMap.get(date)!;

@@ -432,6 +432,7 @@ export const MONEY_KEYS: ReadonlySet<string> = new Set([
   'costValue',
   'cogs',
   'otherCost',
+  'packaging',
   'cost',
   'costTotal',
   'costShare',

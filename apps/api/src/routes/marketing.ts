@@ -35,6 +35,7 @@ import {
 import { ah } from '../lib/errors.js';
 import { companyCtx, requireAuth, requireCompany, requireFeature } from '../lib/auth.js';
 import { paginate, resolveRange } from '../lib/period.js';
+import { aggregateSalesNet } from '../services/pnl.js';
 import { getStoreIds, skuMatches } from '../services/common.js';
 
 const router = Router();
@@ -50,34 +51,9 @@ const HIGH_RETURN_PCT = 20;
  * haqiqiy logistika. Logistika Uzum javobida SKU darajasida berilmaydi —
  * u faqat buyurtma pozitsiyasida bo'ladi, shuning uchun realizatsiyadan olinadi.
  */
-async function recentSales(storeIds: string[]): Promise<Map<string, { units: number; logistics: number }>> {
+async function recentSales(companyId: string, storeIds: string[], storeId?: string) {
   const toExclusive = addDays(businessDayStart(toBusinessDate(new Date())), 1);
-  const from = addDays(toExclusive, -SALES_WINDOW_DAYS);
-
-  const rows = await prisma.orderItem.groupBy({
-    by: ['skuId'],
-    where: {
-      skuId: { not: null },
-      // O'z xaridlari (services/self-purchase.ts) organik sotuv emas
-      order: { storeId: { in: storeIds }, selfPurchase: false },
-      orderedAt: { gte: from, lt: toExclusive },
-      status: { notIn: ['canceled', 'returned'] },
-    },
-    _sum: { qty: true, logistics: true },
-  });
-
-  const map = new Map<string, { units: number; logistics: number }>();
-  for (const r of rows) {
-    if (!r.skuId) continue;
-    const units = r._sum.qty ?? 0;
-    const logisticsTotal = r._sum.logistics ?? 0;
-    map.set(r.skuId, {
-      units,
-      // Bir donaga to'g'ri keladigan logistika; sotuv bo'lmasa standart qiymat
-      logistics: units > 0 ? round(logisticsTotal / units) : DEFAULTS.logisticsPerUnit,
-    });
-  }
-  return map;
+  return aggregateSalesNet(companyId, storeIds, addDays(toExclusive, -SALES_WINDOW_DAYS), toExclusive, storeId);
 }
 
 /**
@@ -94,10 +70,11 @@ function unitProfit(input: {
   purchasePrice: number;
   extraCost: number;
   taxPct: number;
+  adShare: number;
 }): number {
   const commission = (input.price * input.commissionPct) / 100;
   const tax = (input.price * input.taxPct) / 100;
-  return round(input.price - commission - input.logistics - input.purchasePrice - input.extraCost - tax);
+  return round(input.price - commission - input.logistics - input.purchasePrice - input.extraCost - tax - input.price * input.adShare);
 }
 
 // ─────────────────────────── GET /promos ───────────────────────────
@@ -138,7 +115,7 @@ router.get(
       },
     });
 
-    const sales = await recentSales(storeIds);
+    const sales = await recentSales(company.id, storeIds, range.storeId);
     const taxPct = company.taxRate;
 
     const byPromo = new Map<string, PromoSkuRow[]>();
@@ -149,8 +126,10 @@ router.get(
 
       const commissionPct = s.commissionPct > 0 ? s.commissionPct : DEFAULTS.commissionPct;
       const stat = sales.get(s.id);
-      const logistics = stat?.logistics ?? DEFAULTS.logisticsPerUnit;
-      const base = { commissionPct, logistics, purchasePrice: s.purchasePrice, extraCost: s.extraCost, taxPct };
+      const logistics = stat?.units ? stat.logistics / stat.units : DEFAULTS.logisticsPerUnit;
+      // Bu taxminiy ulush, Uzumdagi reklama stavkasi emas. Qaytimni kelajak daromadi deb olmaymiz.
+      const adShare = stat && stat.revenue > 0 ? Math.max(0, stat.adFee) / stat.revenue : 0;
+      const base = { commissionPct, logistics, adShare, purchasePrice: s.purchasePrice, extraCost: s.extraCost, taxPct };
 
       /*
        * Sotuvchi aksiyaga ALLAQACHON qo'shilgan bo'lsa Uzum `mechanicPrice: null`

@@ -63,7 +63,8 @@ import {
 import { AppError, ah } from '../lib/errors.js';
 import { companyCtx, requireAuth, requireCompany, requireFeature, requireRole } from '../lib/auth.js';
 import { resolveRange } from '../lib/period.js';
-import { aggregateSales, getStoreIds, getStoreTitles } from '../services/common.js';
+import { aggregateSalesNet } from '../services/pnl.js';
+import { getStoreIds, getStoreTitles } from '../services/common.js';
 import {
   catalogMinPrice,
   productUnitInput,
@@ -488,7 +489,7 @@ router.get(
     const storesNeeded = [...new Set(found.map((p) => p.storeId))];
     const salesByStore = new Map(
       await Promise.all(
-        storesNeeded.map(async (id) => [id, await aggregateSales([id], range.from, range.toExclusive)] as const),
+        storesNeeded.map(async (id) => [id, await aggregateSalesNet(company.id, [id], range.from, range.toExclusive, id)] as const),
       ),
     );
     const storageByStore = new Map<string, Promise<StorageEstimates>>();
@@ -593,7 +594,7 @@ router.get(
     const [rows, sales] = await Promise.all([
       prisma.competitorPrice.findMany({ where: { companyId: company.id, productId: product.id }, select: ROW_SELECT }),
       // GET /products/:id bilan bir xil: faqat mahsulot do'koni, tanlangan davr
-      aggregateSales([product.storeId], range.from, range.toExclusive),
+      aggregateSalesNet(company.id, [product.storeId], range.from, range.toExclusive, product.storeId),
     ]);
     const our = await referenceFor(product, sales, company.taxRate, () => storageEstimateBySku([product.storeId]));
     const now = new Date();

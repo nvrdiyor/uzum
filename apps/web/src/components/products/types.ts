@@ -164,6 +164,7 @@ export interface ProductUnitBreakdown {
   logistics: number;
   storage: number;
   otherCost: number;
+  adFee: number;
   tax: number;
   netProfit: number;
   margin: number;
@@ -248,7 +249,8 @@ export function normalizeProductDetail(raw: unknown): ProductDetailResponse | un
           commission: Number(u.commission ?? 0),
           logistics: Number(u.logisticsTotal ?? ui.logistics ?? 0),
           storage: Number(u.storageTotal ?? 0),
-          otherCost: hidden(ui.otherCost),
+          otherCost: hidden(ui.packaging ?? ui.otherCost),
+          adFee: ui.packaging === undefined ? 0 : hidden(ui.otherCost),
           tax: hidden(u.tax),
           netProfit: hidden(u.netProfitPerUnit, u.netProfit),
           margin: hidden(u.margin),
