@@ -3,16 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { addDays, pct, toBusinessDate, type BudgetCandidate, type DashboardResponse, type ProductProfitResponse } from '@savdoiq/shared';
 import { useCanFetch } from '@/lib/view';
 import { api } from '@/lib/api';
-import { useFeature } from '@/store/session';
+import { useFeature, useSession } from '@/store/session';
 import { usePeriodQuery } from '@/store/ui';
 import { useFormat, useLang } from '@/i18n';
 import { allocateBudget } from '@/lib/planning';
 import { clean, questionBudget, questionTopic } from '@/lib/shop-questions';
-import { Bot, ChevronDown, Send } from '@/components/icons';
+import { Send } from '@/components/icons';
 
 const words = {
   uz: {
-    title: 'Savdo yordamchisi', ask: 'Savol yozing', send: 'Yuborish',
+    ask: 'Savol yozing', send: 'Yuborish',
     hint: 'Savolingiz brauzerda tahlil qilinadi. Javoblar tanlangan davr hisobotidan. Budjet va qoldiq uchun joriy ma’lumot ishlatiladi.',
     examples: ['Bugungi hisobot', 'Nega foyda kamaydi?', 'Reklama xarajati', 'Qaysi mahsulot zarar keltiryapti?', 'Eng foydali mahsulot', 'Qoldiq', '10 mln budjet'],
     profit: 'Sof foyda', sales: 'Tushum', margin: 'Marja', orders: 'Buyurtma', ads: 'Reklama', loss: 'Zarardagi mahsulotlar',
@@ -22,7 +22,7 @@ const words = {
     help: 'Savolni tushunmadim. Yuqoridagi savollardan birini tanlang.', before: 'Oldingi davr foydasi', cost: 'Tannarxsiz mahsulotlar reytingga kirmadi.',
   },
   ru: {
-    title: 'Помощник по продажам', ask: 'Задайте вопрос', send: 'Отправить',
+    ask: 'Задайте вопрос', send: 'Отправить',
     hint: 'Вопрос анализируется в браузере. Ответы за выбранный период. Бюджет и остатки по текущим данным.',
     examples: ['Сегодня', 'Почему упала прибыль?', 'Реклама', 'Убыточные товары', 'Лучшие товары', 'Остатки', 'Бюджет 10 млн'],
     profit: 'Чистая прибыль', sales: 'Выручка', margin: 'Маржа', orders: 'Заказы', ads: 'Реклама', loss: 'Убыточные товары',
@@ -32,7 +32,7 @@ const words = {
     help: 'Вопрос не распознан. Выберите один из примеров.', before: 'Прибыль прошлого периода', cost: 'Товары без себестоимости исключены.',
   },
   en: {
-    title: 'Sales assistant', ask: 'Ask a question', send: 'Send',
+    ask: 'Ask a question', send: 'Send',
     hint: 'Questions are analyzed in this browser. Answers use the selected report period. Budget and stock use current data.',
     examples: ['Today', 'Why did profit fall?', 'Ad spend', 'Losing products', 'Best sellers', 'Stock', 'Budget 10 million'],
     profit: 'Net profit', sales: 'Revenue', margin: 'Margin', orders: 'Orders', ads: 'Ad spend', loss: 'Loss-making products',
@@ -43,12 +43,13 @@ const words = {
   },
 };
 
-export function ShopAssistant({ data }: { data: DashboardResponse }) {
+export default function ShopAssistant({ data }: { data: DashboardResponse }) {
   const lang = useLang();
   const t = words[lang];
   const f = useFormat();
   const q = usePeriodQuery();
   const client = useQueryClient();
+  const account = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const canBudget = useCanFetch('/planner/budget');
   const canProducts = useCanFetch('/products/profit');
   const planner = useFeature('planner');
@@ -68,7 +69,7 @@ export function ShopAssistant({ data }: { data: DashboardResponse }) {
       if (!budget) return t.budget;
       if (planner !== 'full' || !canBudget) return t.denied;
       const info = await client.fetchQuery({
-        queryKey: ['planner', 'budget', 'assistant', q.storeId],
+        queryKey: ['planner', 'budget', account, q.storeId],
         queryFn: () => api.get<{ rows: BudgetCandidate[] }>('/planner/budget', { storeId: q.storeId }),
       });
       const result = allocateBudget(budget, info.rows);
@@ -94,13 +95,14 @@ export function ShopAssistant({ data }: { data: DashboardResponse }) {
       const insight = d.insights.find(i => i.id === 'profit_drop');
       if (d.netProfit.previous != null) summary.push(t.before + ' · ' + f.money(d.netProfit.previous));
       if (insight && lang === 'uz') summary.push(insight.body);
-      if (topic === 'daily' || products !== 'full' || !canProducts) return summary.join('\n');
+      const standard = t.examples.includes(question) || /^(foyda|marja|sotuv|tushum|profit|sales|прибыль|выручка)$/.test(clean(question));
+      if (standard || topic === 'daily' || products !== 'full' || !canProducts) return summary.join('\n');
     }
     const ads = [scope, t.ads + ' · ' + f.money(d.expenses.marketing) +
       (d.revenue.value > 0 ? ' · ' + f.pct(pct(d.expenses.marketing, d.revenue.value), 2) : '')];
     if (products !== 'full' || !canProducts) return topic === 'ads' ? ads.join('\n') : t.denied;
     const report = await client.fetchQuery({
-      queryKey: ['assistant-products', period], queryFn: () => api.get<ProductProfitResponse>('/products/profit', period),
+      queryKey: ['assistant-products', account, period], queryFn: () => api.get<ProductProfitResponse>('/products/profit', period),
     });
     const needle = clean(question);
     const named = report.rows.filter(row => [row.title, ...row.variants.map(v => v.sku)]
@@ -131,11 +133,6 @@ export function ShopAssistant({ data }: { data: DashboardResponse }) {
   }
 
   return (
-    <details className="card group">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-display font-semibold text-ink">
-        <Bot className="h-5 w-5 text-brand-ink" />{t.title}
-        <ChevronDown className="ml-auto h-4 w-4 group-open:rotate-180" />
-      </summary>
       <div className="space-y-3 px-4 pb-4 text-sm text-ink">
         <p className="text-xs leading-relaxed text-muted">{t.hint}</p>
         <div className="flex flex-wrap gap-1.5">{t.examples.map(ex =>
@@ -153,6 +150,5 @@ export function ShopAssistant({ data }: { data: DashboardResponse }) {
           </div>)}
         </div>
       </div>
-    </details>
   );
 }

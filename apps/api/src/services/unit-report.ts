@@ -1,5 +1,5 @@
 import { prisma } from '@savdoiq/db';
-import { calcUnitEconomics, DEFAULTS, logisticsFee, round, safeDiv, type UnitEconomicsRow } from '@savdoiq/shared';
+import { calcUnitEconomics, DEFAULTS, logisticsFee, pct, round, safeDiv, type UnitEconomicsRow } from '@savdoiq/shared';
 import type { ResolvedRange } from '../lib/period.js';
 import { getSkuCatalog, skuInfoMatches, withSoldSkus, type SalesAgg, type SkuInfo } from './common.js';
 import { aggregateSalesNet } from './pnl.js';
@@ -105,6 +105,10 @@ function buildRow(
     qty: 1,
   });
 
+  // Sotilgan SKU uchun haqiqiy hisob-kitob ustun. Bitta donani yaxlitlab
+  // ko‘paytirmaymiz. Sotuvsiz kunlardagi to‘lovlar ham jamiga kiradi.
+  const totalProfit = round((agg?.netProfit ?? 0) - (storage?.amount ?? 0));
+  const investment = (purchasePrice + extraCost) * units;
   const row: UnitEconomicsRow = {
     skuId: info.id,
     sku: info.sku,
@@ -118,20 +122,18 @@ function buildRow(
     storage: calc.storageTotal,
     otherCost: round(extraCost + adPerUnit),
     tax: calc.tax,
-    netProfit: calc.netProfit,
-    margin: calc.margin,
-    roi: calc.roi,
+    netProfit: hasSales ? round(totalProfit / units) : calc.netProfit,
+    margin: hasSales && agg ? pct(totalProfit, agg.revenue) : calc.margin,
+    roi: hasSales ? pct(totalProfit, investment) : calc.roi,
     breakEvenPrice: calc.breakEvenPrice,
     unitsSold: units,
-    // Haqiqiy jami foyda (reklamadan keyin) saqlash to‘lovini ham qoplaydi.
-    // Bir donani yaxlitlab ko‘paytirish va sotuvsiz kunlar to‘lovini yo‘qotishdan saqlaydi.
-    totalProfit: round((agg?.netProfit ?? 0) - (storage?.amount ?? 0)),
+    totalProfit,
   };
 
   return {
     row,
     revenue: agg?.revenue ?? 0,
-    investment: (purchasePrice + extraCost) * units,
+    investment,
   };
 }
 

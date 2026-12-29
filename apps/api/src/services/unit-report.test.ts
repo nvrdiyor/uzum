@@ -92,7 +92,28 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   assert.equal(promo?.profitPromo, 13300);
   const forecast = await (await get('/debts/forecast')).json() as { rows: unknown[] };
   assert.deepEqual(forecast.rows, []);
-  await get('/planner/budget');
+  const plan = await (await get('/planner/budget?storeId=' + storeId)).json() as {
+    rows: { skuId: string; unitProfit: number }[];
+  };
+  assert.deepEqual(plan.rows.map(r => [r.skuId, r.unitProfit]), [[item.id, 21000]]);
+
+  // Shaxsiy qarzlar hatto kompaniyaning boshqa a’zosiga ham ko‘rinmasin.
+  const lender = { companyId, lender: 'Example', startedOn: addDays(now, -3), trackedFrom: addDays(now, -3), dueOn: addDays(now, 2) };
+  await prisma.debt.createMany({ data: [
+    { ...lender, ownerOnly: true, amount: 100000 },
+    { ...lender, ownerOnly: false, amount: 50000 },
+    { ...lender, ownerOnly: false, amount: 70000, dueOn: addDays(now, 40) },
+  ] });
+  const manager = await prisma.user.create({ data: { telegramId: 'staff-test', referralCode: 'staff' } });
+  const membership = await prisma.membership.create({ data: { companyId, userId: manager.id, role: 'manager' } });
+  const staffToken = (await createSession(manager.id)).token;
+  const staffGet = (path: string) => fetch(base + path, { headers: { Authorization: 'Bearer ' + staffToken } });
+  const due = async (response: Response) => (await response.json() as { rows: { amount: number }[] }).rows.map(d => d.amount);
+  assert.deepEqual(await due(await get('/debts/forecast')), [150000]);
+  assert.deepEqual(await due(await staffGet('/debts/forecast')), [50000]);
+  await prisma.membership.update({ where: { id: membership.id }, data: { view: 'warehouse' } });
+  assert.equal((await staffGet('/planner/budget')).status, 403);
+  assert.equal((await staffGet('/debts/forecast')).status, 403);
   const products = await (await get('/products/profit' + period)).json() as { totals: { netProfit: number } };
   assert.equal(products.totals.netProfit, 98000);
   const book = new ExcelJS.Workbook();
@@ -101,4 +122,9 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   const line = sheet.getRows(1, sheet.rowCount)?.find(row => row.getCell(1).value === item.sku);
   assert.equal(line?.getCell(11).value, first.netProfit);
   assert.equal(line?.getCell(16).value, first.totalProfit);
+  await prisma.storageFee.create({ data: { storeId, skuId: item.id, date: now, amount: 1001 } });
+  const actual = await (await get('/unit' + period + '&storeId=' + storeId)).json() as UnitEconomicsResponse;
+  assert.equal(actual.totals.profit, 40999);
+  assert.equal(actual.rows.items[0]?.totalProfit, 40999);
+  assert.equal(actual.rows.items[0]?.netProfit, 20500);
 });

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
+  Bot,
+  ChevronDown,
   Coins,
   LayoutDashboard,
   RefreshCw,
@@ -15,7 +17,7 @@ import {
   Tag,
 } from '@/components/icons';
 import type { DashboardResponse, TopProductRow } from '@savdoiq/shared';
-import { registerNamespace, useFormat, useT } from '@/i18n';
+import { registerNamespace, useFormat, useLang, useT } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { usePeriodQuery } from '@/store/ui';
 import { CHART_COLORS } from '@/lib/theme';
@@ -37,7 +39,6 @@ import { DataFreshness } from '@/components/trust/DataFreshness';
 import { CostCoverage } from '@/components/trust/CostCoverage';
 import { ComparePeriodChip } from '@/components/trust/ComparePeriod';
 import { MoneyFlow } from '@/components/dashboard/MoneyFlow';
-import { ShopAssistant } from '@/components/dashboard/ShopAssistant';
 import { useSession } from '@/store/session';
 import { InsightsBlock } from '@/components/dashboard/InsightsBlock';
 import { MarginRoiCard, PayoutsCard, StockValueCard } from '@/components/dashboard/SummaryRow';
@@ -503,6 +504,26 @@ function mapLabel(r: TopProductRow): { name: string; label: string } {
   return variant ? { name: `${name} · ${variant}`, label: `${variant} · ${name}` } : { name, label: name };
 }
 
+// Suhbat ochilmaguncha yordamchi va savol namunalari yuklanmaydi.
+const ShopAssistant = lazy(() => import('@/components/dashboard/ShopAssistant'));
+
+function AssistantPanel({ data }: { data: DashboardResponse }) {
+  const [loaded, setLoaded] = useState(false);
+  const lang = useLang();
+  return (
+    <details className="card group" onToggle={e => { if (e.currentTarget.open) setLoaded(true); }}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-display font-semibold text-ink">
+        <Bot className="h-5 w-5 text-brand-ink" />
+        {{ uz: 'Savdo yordamchisi', ru: 'Помощник по продажам', en: 'Sales assistant' }[lang]}
+        <ChevronDown className="ml-auto h-4 w-4 group-open:rotate-180" />
+      </summary>
+      {loaded && <Suspense fallback={<div className="m-4 h-24 animate-pulse rounded-lg bg-surface-2" />}>
+        <ShopAssistant data={data} />
+      </Suspense>}
+    </details>
+  );
+}
+
 export default function Dashboard() {
   const t = useT('dashboard');
   const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
@@ -875,7 +896,7 @@ export default function Dashboard() {
 
         {/* 3. Davr xulosalari — tanlangan davrda nima bo'ldi (vazifalardan farqli, davrga bog'liq) */}
         <PlanGate feature="dashboard_realtime">
-          {money && <ShopAssistant key={[scope, q.storeId, q.from, q.to, q.compare].join(':')} data={data} />}
+          {money && <AssistantPanel key={[scope, q.storeId, q.from, q.to, q.compare].join(':')} data={data} />}
           <InsightsBlock items={data.insights} />
         </PlanGate>
 

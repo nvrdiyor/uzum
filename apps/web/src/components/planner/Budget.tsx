@@ -31,7 +31,7 @@ const copy = {
 export function Budget({ storeId }: { storeId?: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
-  const company = useSession(s => s.me?.company?.id);
+  const company = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const f = useFormat();
   const t = copy[useLang()];
   const q = useQuery({
