@@ -46,7 +46,7 @@ import {
   type SkuInfo,
   type StockInfo,
 } from '../services/common.js';
-import { aggregateSalesNet } from '../services/pnl.js';
+import { productSalesNet } from '../services/unit-report.js';
 import { loadPlanData, parseStockStatus, planSku, planStockStatus } from '../services/plan.js';
 import { compareStockRows, filterStockList, loadStockList } from '../services/stock-rows.js';
 
@@ -243,7 +243,7 @@ router.get(
        * edi (2026-10-24). Qoldiq ham rejadan — u `getLatestStocks` ni o'zi yuklaydi.
        */
       loadPlanData(company.id, storeIds),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
       getAvgDaily(storeIds, AVG_WINDOW),
       getLastSaleDates(storeIds),
     ]);

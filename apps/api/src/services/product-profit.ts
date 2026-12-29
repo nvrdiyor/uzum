@@ -7,7 +7,7 @@
  * bo'lsin, ikki joyda yozilgan formula vaqt o'tib ajralib ketmasin (2026-10-24).
  *
  * Foyda ta'rifi butun saytdagi bilan bir xil (services/pnl.ts): pozitsiya
- * foydasidan shu mahsulotning reklama to'lovi ayriladi. Soliq alohida
+ * foydasidan shu mahsulotning reklama va saqlash haqi ayriladi. Soliq alohida
  * saqlanmaydi — u ayniyatdan tiklanadi (chiqarishga − tannarx − qo'shimcha −
  * pozitsiya foydasi), shuning uchun kartochkadagi qatorlar so'mgacha yopiladi.
  *
@@ -30,7 +30,8 @@ import {
   type ProductProfitVariant,
 } from '@savdoiq/shared';
 import type { ResolvedRange } from '../lib/period.js';
-import { aggregateSalesNet, getPeriodCosts, investedIn } from './pnl.js';
+import { productSalesNet } from './unit-report.js';
+import { getPeriodCosts, investedIn } from './pnl.js';
 import { splitLine } from './returns.js';
 import { realSales } from './self-purchase.js';
 
@@ -67,6 +68,7 @@ const MONEY_KEYS = [
   'otherCost',
   'tax',
   'ads',
+  'storage',
   'netProfit',
 ] as const satisfies readonly (keyof ProductProfitMoney)[];
 
@@ -79,6 +81,7 @@ const emptyMoney = (): ProductProfitMoney => ({
   otherCost: 0,
   tax: 0,
   ads: 0,
+  storage: 0,
   netProfit: 0,
 });
 
@@ -192,7 +195,7 @@ export async function buildProductProfit(
   storeIds: string[],
 ): Promise<ProductProfitResponse> {
   const [sales, costs, items] = await Promise.all([
-    aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+    productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
     getPeriodCosts(company.id, storeIds, range.from, range.toExclusive, range.storeId),
     // Davrdagi BARCHA pozitsiyalar: tirik satrlar — buyurtma sanog'i, bekor/qaytganlar — xarid foizi
     storeIds.length
@@ -282,13 +285,13 @@ export async function buildProductProfit(
     skus: SkuPart[];
   }
   const byProduct = new Map<string, ProductAgg>();
-  let attributedAds = 0;
+  let attributedCosts = 0;
   for (const [skuId, agg] of sales) {
     const info = skuInfo.get(skuId);
     if (!info) continue;
-    attributedAds += agg.adFee;
+    attributedCosts += agg.adFee + agg.storageFee;
     // Pozitsiya foydasi (reklamagacha) = to'lov − tannarx − qo'shimcha − soliq
-    const itemProfit = agg.netProfit + agg.adFee;
+    const itemProfit = agg.netProfit + agg.adFee + agg.storageFee;
     /*
      * SKU summalari o'zi yaxlitlanadi, mahsulotniki — SKU'larniki yig'indisi:
      * qator ochilganda variantlar mahsulot qatoriga so'mgacha teng chiqsin,
@@ -304,6 +307,7 @@ export async function buildProductProfit(
         otherCost: agg.otherCost,
         tax: agg.payout - agg.cogs - agg.otherCost - itemProfit,
         ads: agg.adFee,
+        storage: agg.storageFee,
         netProfit: agg.netProfit,
       },
       round,
@@ -361,7 +365,7 @@ export async function buildProductProfit(
         .sort((a, b) => b.netProfit - a.netProfit || b.units - a.units || a.sku.localeCompare(b.sku));
       return { productId, p, money, bucket, units, returns, variants };
     })
-    .filter((x) => x.units > 0 || x.money.ads > 0);
+    .filter((x) => x.units > 0 || x.money.ads > 0 || x.money.storage > 0);
 
   const rows: ProductProfitRow[] = base
     .map(({ productId, p, money, bucket, units, returns, variants }) => ({
@@ -418,7 +422,7 @@ export async function buildProductProfit(
     currency: company.currency,
     totals,
     rows,
-    unallocated: round(Math.max(0, costs.total - attributedAds)),
+    unallocated: round(Math.max(0, costs.total - attributedCosts)),
     attention: buildAttention(rows, totals),
     thresholds: {
       lowMargin: LOW_MARGIN_PCT,

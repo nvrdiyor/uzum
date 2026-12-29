@@ -60,7 +60,8 @@ import { AppError, ah } from '../lib/errors.js';
 import { companyCtx, requireAuth, requireCompany, requireFeature, requireRole } from '../lib/auth.js';
 import { paginate, resolveRange } from '../lib/period.js';
 import { getLatestStocks, getStoreIds } from '../services/common.js';
-import { aggregateSalesNet, getAdFeesBySku } from '../services/pnl.js';
+import { productSalesNet } from '../services/unit-report.js';
+import { getAdFeesBySku } from '../services/pnl.js';
 import { realSales } from '../services/self-purchase.js';
 
 const router = Router();
@@ -584,7 +585,7 @@ async function buildListRows(companyId: string, storeIds: string[], storeId?: st
       select: { productId: true, status: true, createdAt: true, appliedAt: true },
     }),
     // Foyda — Mahsulotlar sahifasidagi kabi, mahsulot reklamasi ayirilgan holda
-    aggregateSalesNet(companyId, storeIds, from, toExclusive, storeId),
+    productSalesNet(companyId, storeIds, from, toExclusive, storeId),
     getLatestStocks(storeIds),
   ]);
 

@@ -109,7 +109,8 @@ import {
   type TelegramSendResult,
 } from './notify.js';
 import { loadPlanData, planTable } from './plan.js';
-import { comparablePeriod, getAdFeesBySku, getPeriodCosts } from './pnl.js';
+import { netForDashboard } from './unit-report.js';
+import { comparablePeriod, getPeriodCosts } from './pnl.js';
 import { summarizeReturns } from './returns.js';
 
 // ─────────────────────────── Doimiylar ───────────────────────────
@@ -288,15 +289,14 @@ function topByProfit(rows: Pick<TopProductRow, 'skuId' | 'title' | 'productTitle
 /**
  * Boshqaruv panelidagi "Top mahsulotlar" (routes/analytics.ts /dashboard) —
  * AYNAN o'sha qadamlar: katalogda yo'q SKU tashlanadi, foydadan shu
- * mahsulotning reklama to'lovi ayriladi, tushum bo'yicha 8 tasi. U yerda
+ * mahsulotning reklama va saqlash to'lovlari ayriladi, tushum bo'yicha 8 tasi. U yerda
  * o'zgarsa — shu yerda ham (e2e ikkalasini solishtiradi).
  */
 function dashboardTop(
-  totals: PeriodTotals,
+  bySku: PeriodTotals['bySku'],
   catalog: Map<string, SkuInfo>,
-  adBySku: Map<string, number>,
 ): Pick<TopProductRow, 'skuId' | 'title' | 'productTitle' | 'profit' | 'revenue' | 'units'>[] {
-  return [...totals.bySku.entries()]
+  return [...bySku.entries()]
     .filter(([skuId]) => catalog.has(skuId))
     .map(([skuId, agg]) => {
       const info = catalog.get(skuId);
@@ -305,7 +305,7 @@ function dashboardTop(
         title: info?.title ?? 'Noma’lum SKU',
         productTitle: info?.productTitle,
         revenue: round(agg.revenue),
-        profit: round(agg.netProfit - (adBySku.get(skuId) ?? 0)),
+        profit: round(agg.netProfit),
         units: agg.units,
       };
     })
@@ -365,15 +365,9 @@ async function buildWeekly(company: DigestCompany, plan: PlanId, due: DigestDue)
     reorderCount(company.id, storeIds, plan),
     unansweredNegative(storeIds, range.from, range.toExclusive),
   ]);
-  const [prevReturns, adBySku] = await Promise.all([
+  const [prevReturns, netBySku] = await Promise.all([
     comparable ? summarizeReturns(storeIds, prevFrom, prevToExclusive, asOf) : Promise.resolve(null),
-    getAdFeesBySku(
-      company.id,
-      storeIds,
-      range.from,
-      range.toExclusive,
-      new Map([...cur.bySku].map(([id, a]) => [id, a.revenue])),
-    ),
+    netForDashboard(company.id, storeIds, range, cur.bySku),
   ]);
 
   // Sof foyda — davr xarajatlaridan keyin (panel, Moliya va Oylik hisobot bilan bir ta'rif)
@@ -419,11 +413,11 @@ async function buildWeekly(company: DigestCompany, plan: PlanId, due: DigestDue)
     orders: metric(cur.ordersActive, was(prev.ordersActive)),
     units: metric(cur.units, was(prev.units)),
     returnRate: { value: curReturns.returned.rate, delta: returnDelta },
-    top: topByProfit(dashboardTop(cur, catalog, adBySku)),
-    worstLoss: [...cur.bySku].flatMap(([id, row]) => {
+    top: topByProfit(dashboardTop(netBySku, catalog)),
+    worstLoss: [...netBySku].flatMap(([id, row]) => {
       const info = catalog.get(id);
-      const ads = adBySku.get(id) ?? 0;
-      const loss = round(ads - row.netProfit);
+      const ads = row.adFee;
+      const loss = -round(row.netProfit);
       return info && row.units > 0 && loss > 0
         ? [{ name: info.sku, loss, ads: Math.max(0, ads) }]
         : [];

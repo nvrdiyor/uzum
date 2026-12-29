@@ -55,7 +55,7 @@ import {
   withSoldSkus,
   type SkuInfo,
 } from '../services/common.js';
-import { aggregateSalesNet } from '../services/pnl.js';
+import { productSalesNet } from '../services/unit-report.js';
 import { loadReturnLines } from '../services/returns.js';
 import type { ProductProfitFlag } from '@savdoiq/shared';
 import { buildProductProfit } from '../services/product-profit.js';
@@ -496,7 +496,7 @@ router.get(
        * "Tugayapti" edi (2026-10-24). Qoldiq ham rejadan — u `getLatestStocks` ni o'zi yuklaydi.
        */
       loadPlanData(company.id, storeIds),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
       getAvgDaily(storeIds, 30),
       getLastSaleDates(storeIds),
     ]);
@@ -620,7 +620,7 @@ router.get(
        * rejadan — u `getLatestStocks` ni o'zi yuklaydi.
        */
       loadPlanData(company.id, storeIds),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
       prisma.product.findMany({
         where: { storeId: { in: storeIds } },
         select: {
@@ -860,7 +860,7 @@ router.get(
 
     const [catalog, sales] = await Promise.all([
       getSkuCatalog(storeIds, true),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
     ]);
 
     const columns: ColumnDef[] = [
@@ -1857,6 +1857,7 @@ router.get(
       { header: 'Qadoq va boshqa', width: 15, fmt: 'money', sum: true },
       { header: 'Soliq', width: 13, fmt: 'money', sum: true },
       { header: 'Reklama', width: 13, fmt: 'money', sum: true },
+      { header: 'Saqlash', width: 13, fmt: 'money', sum: true },
       { header: 'Sof foyda', width: 16, fmt: 'money', sum: true },
       { header: '1 donadan sof foyda', width: 17, fmt: 'money' },
       { header: 'Marja', width: 9, fmt: 'percent' },
@@ -1881,6 +1882,7 @@ router.get(
       r.otherCost,
       r.tax,
       r.ads,
+      r.storage,
       r.netProfit,
       r.units > 0 ? r.perUnit.netProfit : null,
       r.margin,
@@ -1914,10 +1916,10 @@ router.get(
       totals: totalsRow(columns, rows, {
         // Bitta buyurtmada ikki mahsulot bo'lsa bir marta — sahifadagi jami bilan bir xil
         4: totals.orders,
-        15: perUnitTotal,
-        16: totals.margin,
-        17: totals.cogs + totals.otherCost > 0 ? totals.roi : null,
-        18: totals.buyoutRate,
+        16: perUnitTotal,
+        17: totals.margin,
+        18: totals.cogs + totals.otherCost > 0 ? totals.roi : null,
+        19: totals.buyoutRate,
       }),
       note: notes.length ? notes.join(' ') : undefined,
     });

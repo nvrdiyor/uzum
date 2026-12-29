@@ -2,7 +2,7 @@ import { prisma } from '@savdoiq/db';
 import { calcUnitEconomics, DEFAULTS, logisticsFee, pct, round, safeDiv, type UnitEconomicsRow } from '@savdoiq/shared';
 import type { ResolvedRange } from '../lib/period.js';
 import { getSkuCatalog, skuInfoMatches, withSoldSkus, type SalesAgg, type SkuInfo } from './common.js';
-import { aggregateSalesNet } from './pnl.js';
+import { aggregateSalesNet, getAdFeesBySku } from './pnl.js';
 
 interface StorageAgg {
   /** Davrdagi jami saqlash to'lovi */
@@ -36,6 +36,35 @@ export async function storageBySku(
     out.set(r.skuId, cur);
   }
   return out;
+}
+
+/** Davr jami alohida hisoblanadi. Bu yerda faqat SKU bo‘yicha bog‘langan xarajatlar ayriladi. */
+export async function netForDashboard<T extends { revenue: number; netProfit: number }>(
+  companyId: string, storeIds: string[], range: ResolvedRange, sales: Map<string, T>,
+) {
+  const [ads, storage] = await Promise.all([
+    getAdFeesBySku(companyId, storeIds, range.from, range.toExclusive,
+      new Map([...sales].map(([id, row]) => [id, row.revenue])), range.storeId),
+    storageBySku(storeIds, range.from, range.toExclusive),
+  ]);
+  return new Map([...sales].map(([id, row]) => {
+    const adFee = ads.get(id) ?? 0;
+    const storageFee = storage.get(id)?.amount ?? 0;
+    return [id, { ...row, adFee, storageFee, netProfit: row.netProfit - adFee - storageFee }] as const;
+  }));
+}
+
+export async function productSalesNet(
+  companyId: string, storeIds: string[], from: Date, toExclusive: Date, storeId?: string,
+) {
+  const [sales, storage] = await Promise.all([
+    aggregateSalesNet(companyId, storeIds, from, toExclusive, storeId),
+    storageBySku(storeIds, from, toExclusive),
+  ]);
+  return new Map([...sales].map(([id, row]) => {
+    const storageFee = storage.get(id)?.amount ?? 0;
+    return [id, { ...row, storageFee, netProfit: row.netProfit - storageFee }] as const;
+  }));
 }
 
 /** Foizni xavfsiz oraliqqa keltiradi (calc.ts kirishlari uchun) */

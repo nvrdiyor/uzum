@@ -44,6 +44,7 @@ import {
   type TopProductRow,
 } from '@savdoiq/shared';
 import { ah } from '../lib/errors.js';
+import { netForDashboard, productSalesNet } from '../services/unit-report.js';
 import { factorNames, profitDecline } from '../services/profit-change.js';
 import { companyCtx, requireAuth, requireCompany } from '../lib/auth.js';
 import { resolveRange } from '../lib/period.js';
@@ -63,9 +64,7 @@ import {
 } from '../services/common.js';
 import { compareRows, loadPlanData, planSku, planStockStatus, type PlanData } from '../services/plan.js';
 import {
-  aggregateSalesNet,
   comparablePeriod,
-  getAdFeesBySku,
   getNetDailySeries,
   getPeriodCosts,
   getPreviousNetSeries,
@@ -700,7 +699,7 @@ router.get(
       // Top mahsulotlar holati — Qoldiqlar sahifasidagi qoida (rejaga kirmagan SKU uchun eski qoidaning sur'ati)
       getAvgDaily(storeIds, 30),
       // ABC — ABC sahifasining manbai (foydadan mahsulot reklamasi ayirilgan)
-      abcFull ? aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId) : Promise.resolve(null),
+      abcFull ? productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId) : Promise.resolve(null),
       // Do'konlar dinamikasi — faqat bir nechta do'kon ko'rinayotganda
       storeIds.length > 1 ? getStoreDailySeries(storeIds, range.period) : Promise.resolve(null),
     ]);
@@ -821,20 +820,7 @@ router.get(
       }))
       .sort((a, b) => b.revenue - a.revenue);
 
-    // Mahsulotga bog'langan reklama to'lovi — mahsulot foydasi va marjasidan ayriladi
-    const adBySku = await getAdFeesBySku(
-      company.id,
-      storeIds,
-      range.from,
-      range.toExclusive,
-      new Map([...cur.bySku].map(([id, a]) => [id, a.revenue])),
-      range.storeId,
-    );
-
-    // Tavsiya ham, reyting ham ayni reklama ayrilgan foydani oladi. Davr jami o‘zgarmaydi.
-    const netBySku = new Map([...cur.bySku].map(([id, agg]) =>
-      [id, { ...agg, netProfit: agg.netProfit - (adBySku.get(id) ?? 0) }] as const,
-    ));
+    const netBySku = await netForDashboard(company.id, storeIds, range, cur.bySku);
 
     // Top mahsulotlar (tushum bo'yicha 8 ta)
     const topProducts: TopProductRow[] = [...netBySku.entries()]

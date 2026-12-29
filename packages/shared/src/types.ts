@@ -927,6 +927,7 @@ export interface ProductProfitMoney {
   tax: number;
   /** Shu mahsulotning reklama to'lovi (buyurtmalarni ko'paytirish) */
   ads: number;
+  storage: number;
   netProfit: number;
 }
 

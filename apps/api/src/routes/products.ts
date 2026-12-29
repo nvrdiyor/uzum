@@ -79,7 +79,8 @@ import {
   type SkuInfo,
   type StockInfo,
 } from '../services/common.js';
-import { adProductId, aggregateSalesNet, investedIn } from '../services/pnl.js';
+import { productSalesNet } from '../services/unit-report.js';
+import { adProductId, investedIn } from '../services/pnl.js';
 import { recalcSkuOrderItems } from '../services/item-cost.js';
 import { buildProductProfit } from '../services/product-profit.js';
 import {
@@ -606,7 +607,7 @@ router.get(
     const storeIds = await getStoreIds(company.id, range.storeId);
     const [products, sales, planData, buyout] = await Promise.all([
       loadProducts(storeIds),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
       /*
        * Yetkazish muddati va zaxira davri — kompaniya sozlamasi. ?cover= faqat
        * aniq berilsa (eski mijozlar, testlar). Sayt uni endi yubormaydi: ilgari
@@ -735,13 +736,13 @@ router.get(
 
     const [catalog, sales, buckets] = await Promise.all([
       getSkuCatalog(storeIds, true),
-      aggregateSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
+      productSalesNet(company.id, storeIds, range.from, range.toExclusive, range.storeId),
       salesBuckets(storeIds, range.from, range.toExclusive),
     ]);
 
     const base = [...sales.values()]
       .map((agg) => ({ agg, info: catalog.get(agg.skuId) }))
-      .filter((r): r is { agg: SalesAgg & { adFee: number }; info: SkuInfo } => Boolean(r.info))
+      .filter((r): r is typeof r & { info: SkuInfo } => Boolean(r.info))
       .filter((r) => r.agg.units > 0 || r.agg.revenue > 0)
       .sort((a, b) => b.agg.revenue - a.agg.revenue);
 
@@ -1473,9 +1474,9 @@ router.get(
     const scopedStores = [product.storeId];
     const seriesFrom = businessDayStart(lastDays(DETAIL_DAYS)[0] ?? toBusinessDate(new Date()));
 
-    const [sales, planData, avgDaily, lastSale, storeTitles, orderRows, snapshots, reviewRows, taxCompany, buyout, returnsStats, adRows] =
+    const [sales, planData, avgDaily, lastSale, storeTitles, orderRows, snapshots, reviewRows, taxCompany, buyout, returnsStats, adRows, storageRows] =
       await Promise.all([
-        aggregateSalesNet(company.id, scopedStores, range.from, range.toExclusive, product.storeId),
+        productSalesNet(company.id, scopedStores, range.from, range.toExclusive, product.storeId),
         // Ro'yxat va Rejalashtiruvchi bilan bir xil hisob (kompaniyaning yetkazish muddati)
         loadPlanData(company.id, scopedStores, { cover: q.cover }),
         // Faqat sotuvi yo'q / arxivdagi SKU holati uchun (harakatsiz, tugagan) — skuStockStatus
@@ -1520,6 +1521,10 @@ router.get(
           },
           select: { date: true, amount: true, note: true },
         }) : Promise.resolve([]),
+        prisma.storageFee.findMany({
+          where: { storeId: product.storeId, skuId: { in: skuIds }, date: { gte: seriesFrom } },
+          select: { date: true, amount: true },
+        }),
       ]);
 
     const stocks = planData.stocks;
@@ -1589,6 +1594,10 @@ router.get(
         ordersPerDay.set(key, set);
       }
     }
+    for (const fee of storageRows) {
+      const point = seriesMap.get(toBusinessDate(fee.date));
+      if (point) point.profit -= fee.amount;
+    }
     for (const ad of adRows) {
       if (adProductId(ad.note) !== product.uzumProductId) continue;
       const point = seriesMap.get(toBusinessDate(ad.date));
@@ -1655,6 +1664,12 @@ router.get(
       taxRate: taxCompany?.taxRate,
       storageEstimates: () => storageEstimateBySku(scopedStores),
     });
+
+    const unitsSold = skuIds.reduce((sum, id) => sum + (sales.get(id)?.units ?? 0), 0);
+    if (unitsSold > 0) {
+      unitInput.storagePerDay = skuIds.reduce((sum, id) => sum + (sales.get(id)?.storageFee ?? 0), 0) / unitsSold;
+      unitInput.storageDays = 1;
+    }
 
     const payload: ProductDetailResponse = {
       period: range.period,

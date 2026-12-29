@@ -127,4 +127,40 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   assert.equal(actual.totals.profit, 40999);
   assert.equal(actual.rows.items[0]?.totalProfit, 40999);
   assert.equal(actual.rows.items[0]?.netProfit, 20500);
+
+  await suite.test('Storage can turn a sold SKU into a loss without double charging store totals', async () => {
+    await prisma.storageFee.createMany({ data: [
+      { storeId, skuId: item.id, date: now, amount: 42999 },
+      { storeId, skuId: null, date: now, amount: 3000 },
+    ] });
+    const { buildDigestData } = await import('./digest.js');
+    const weekly = await buildDigestData('weekly', company, 'vip', {
+      kind: 'weekly', day, period: { from: day, to: day }, periodKey: day,
+    });
+    assert.deepEqual(weekly.worstLoss, { name: 'Mouse', loss: 2000, ads: 14000 });
+    assert.equal(weekly.netProfit.value, 51000);
+    const dashboard = await (await get('/analytics/dashboard' + period)).json() as {
+      topProducts: { skuId: string; profit: number }[]; netProfit: { value: number };
+    };
+    assert.equal(dashboard.topProducts.find(p => p.skuId === item.id)?.profit, -2000);
+    assert.equal(dashboard.netProfit.value, weekly.netProfit.value);
+    const perProduct = await (await get('/products/profit' + period)).json() as {
+      totals: { netProfit: number; storage: number }; unallocated: number;
+    };
+    assert.equal(perProduct.totals.storage, 44000);
+    assert.equal(perProduct.totals.netProfit, 54000);
+    assert.equal(perProduct.unallocated, 3000);
+    const file = new ExcelJS.Workbook();
+    await file.xlsx.load(await (await get('/export/product-profit' + period)).arrayBuffer());
+    const table = file.worksheets[0]!;
+    const row = table.getRows(1, table.rowCount)?.find(x => x.getCell(1).value === 'Mouse');
+    assert.equal(row?.getCell(15).value, 44000);
+    assert.equal(row?.getCell(16).value, -2000);
+    const detail = await (await get('/products/' + item.productId + period)).json() as typeof product;
+    assert.equal(detail.unit.netProfit, -1000);
+    assert.equal(detail.series.at(-1)?.profit, -2000);
+    const unit = await (await get('/unit' + period)).json() as UnitEconomicsResponse;
+    assert.equal(unit.totals.profit, perProduct.totals.netProfit);
+    assert.equal(unit.rows.items.find(s => s.skuId === item.id)?.netProfit, detail.unit.netProfit);
+  });
 });
