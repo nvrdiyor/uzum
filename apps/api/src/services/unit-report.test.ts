@@ -157,6 +157,28 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
     });
     assert.deepEqual(weekly.worstLoss, { name: 'Mouse', loss: 2000, ads: 14000 });
     assert.equal(weekly.netProfit.value, 51000);
+    assert.equal(weekly.adRisk?.limit, 6);
+    assert.equal(weekly.adRisk?.share, 7);
+    const { runDigest, weeklyWarnings } = await import('./digest.js');
+    const warnings = weeklyWarnings({ ...weekly, profitDecrease: 3000, margin: { value: 12, delta: -2 } }, 'uz');
+    assert.equal(warnings.length, 4);
+    assert.match(warnings.join(' '), /7,00%.*6,00%/);
+    await prisma.uzumAccount.create({ data: { companyId, status: 'active', apiKeyEnc: 'fixture' } });
+    const sent: string[] = [];
+    const send = () => runDigest({ kind: 'weekly', day, period: { from: day, to: day }, periodKey: day }, {
+      now, delayMs: 0, transport: {
+        message: async (_chat, text) => { sent.push(text); return true; },
+        document: async () => ({ ok: true }),
+      },
+    });
+    await send();
+    await send();
+    assert.equal(sent.length, 1);
+    assert.match(sent[0]!, /Mouse/);
+    const inbox = await prisma.notification.findMany({ where: { userId: owner.id, type: 'warning' } });
+    assert.equal(inbox.length, 1);
+    assert.ok(inbox[0]?.sentAt);
+    assert.equal(inbox[0]?.link, '/product-profit');
     const dashboard = await (await get('/analytics/dashboard' + period)).json() as {
       topProducts: { skuId: string; profit: number }[]; netProfit: { value: number };
     };

@@ -198,7 +198,7 @@ export const SETTINGS_I18N = {
     'notif.dailyHint': 'Har kuni ertalab: tushum, foyda va buyurtmalar xulosasi',
     'notif.weekly': 'Haftalik hisobot',
     'notif.weeklyHint':
-      'Har dushanba 09:00 da: o‘tgan hafta tushumi, sof foydasi, marjasi va eng foydali 3 mahsulot — undan oldingi hafta bilan solishtirib',
+      'Har dushanba 09:00 da Telegram hisoboti. Foyda, marja va reklama bo‘yicha ogohlantirishlar saytda ham ko‘rinadi.',
     'notif.monthly': 'Oylik hisobot',
     'notif.monthlyHint':
       'Har oyning 1-kuni 09:00 da: o‘tgan oy yakuni — Oylik hisobotdagi raqamlar va uning Excel fayli',
@@ -460,7 +460,7 @@ export const SETTINGS_I18N = {
     'notif.dailyHint': 'Каждое утро: выручка, прибыль и заказы',
     'notif.weekly': 'Недельный отчёт',
     'notif.weeklyHint':
-      'Каждый понедельник в 09:00: выручка, чистая прибыль, маржа и топ-3 товара за прошлую неделю — в сравнении с позапрошлой',
+      'Отчёт в Telegram по понедельникам в 09:00. Предупреждения о прибыли, марже и рекламе появятся и на сайте.',
     'notif.monthly': 'Месячный отчёт',
     'notif.monthlyHint':
       '1-го числа в 09:00: итоги прошлого месяца — цифры из месячного отчёта и его Excel-файл',
@@ -719,7 +719,7 @@ export const SETTINGS_I18N = {
     'notif.dailyHint': 'Every morning: revenue, profit and orders',
     'notif.weekly': 'Weekly report',
     'notif.weeklyHint':
-      'Every Monday at 09:00: last week’s revenue, net profit, margin and top 3 products, compared with the week before',
+      'Telegram report on Mondays at 09:00. Profit, margin and advertising alerts also appear in the app.',
     'notif.monthly': 'Monthly report',
     'notif.monthlyHint':
       'On the 1st at 09:00: last month’s results — the numbers from the monthly report plus its Excel file',

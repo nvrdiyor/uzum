@@ -216,6 +216,8 @@ export interface DigestData {
   returnRate: DigestMetric;
   top: DigestTopRow[];
   worstLoss?: { name: string; loss: number; ads: number };
+  adRisk?: { name: string; share: number; limit: number };
+  profitDecrease?: number;
   /** Buyurtma kerak SKU'lar — Rejalashtiruvchidagi "Kritik" + "Tugayapti"; tarifda bo'lim yopiq bo'lsa null */
   reorder: number | null;
   /** Davrda yozilgan va hali javob berilmagan 1–3★ sharhlar */
@@ -414,6 +416,13 @@ async function buildWeekly(company: DigestCompany, plan: PlanId, due: DigestDue)
     units: metric(cur.units, was(prev.units)),
     returnRate: { value: curReturns.returned.rate, delta: returnDelta },
     top: topByProfit(dashboardTop(netBySku, catalog)),
+    profitDecrease: comparable && prevNet > curNet ? round(prevNet - curNet) : undefined,
+    adRisk: [...netBySku].flatMap(([id, row]) => {
+      const info = catalog.get(id);
+      const before = row.netProfit + row.adFee;
+      if (!info || row.revenue <= 0 || row.units <= 0 || row.cogs <= 0 || before <= 0 || row.netProfit >= 0) return [];
+      return [{ name: info.sku, share: pct(row.adFee, row.revenue), limit: pct(before, row.revenue), loss: -row.netProfit }];
+    }).sort((a, b) => b.loss - a.loss)[0],
     worstLoss: [...netBySku].flatMap(([id, row]) => {
       const info = catalog.get(id);
       const ads = row.adFee;
@@ -695,6 +704,48 @@ export interface RenderedDigest {
 }
 
 /** Xabar matni (Telegram HTML) — qisqa, telefonda bir ekranga sig'adigan */
+export function weeklyWarnings(d: DigestData, lang: Lang): string[] {
+  if (d.kind !== 'weekly') return [];
+  const lines: string[] = [];
+  const money = (n: number) => formatMoney(n, lang);
+  const num = (n: number) => formatNumber(n, lang, 2);
+  if (d.profitDecrease) {
+    const value = money(d.profitDecrease);
+    lines.push({
+      uz: 'Sof foyda ' + value + 'ga kamaydi. Panelda xarajatlarni solishtiring.',
+      ru: 'Чистая прибыль упала на ' + value + '. Сравните расходы на панели.',
+      en: 'Net profit fell by ' + value + '. Compare costs on the dashboard.',
+    }[lang]);
+  }
+  if (d.margin.delta != null && d.margin.delta < 0 && d.revenue.value > 0) {
+    const amount = num(-d.margin.delta);
+    lines.push({
+      uz: 'Marja ' + amount + ' foiz bandiga tushdi.',
+      ru: 'Маржа снизилась на ' + amount + ' п. п.',
+      en: 'Margin fell by ' + amount + ' percentage points.',
+    }[lang]);
+  }
+  if (d.worstLoss) {
+    const { name, loss, ads } = d.worstLoss;
+    const action = {
+      uz: ads >= loss ? 'Reklama ulushini tekshiring.' : 'Narx va tannarxni tekshiring.',
+      ru: ads >= loss ? 'Проверьте долю рекламы.' : 'Проверьте цену и себестоимость.',
+      en: ads >= loss ? 'Check ad spend.' : 'Check price and unit cost.',
+    };
+    lines.push(cut(name) + ' · −' + money(loss) + '. ' + action[lang]);
+  }
+  if (d.adRisk) {
+    const { name, share, limit } = d.adRisk;
+    const label = {
+      uz: ['Reklama ulushi', 'zararsizlik chegarasi'],
+      ru: ['Доля рекламы', 'порог безубыточности'],
+      en: ['Ad share', 'break-even limit'],
+    }[lang];
+    lines.push(cut(name) + ' · ' + label[0] + ' ' + num(share) + '%, ' + label[1] + ' ' + num(limit) + '%.');
+  }
+  return lines;
+}
+
 export function renderDigest(d: DigestData, lang: Lang): RenderedDigest {
   const T = DICT[lang];
   const company = escapeHtml(d.companyName);
@@ -729,15 +780,8 @@ export function renderDigest(d: DigestData, lang: Lang): RenderedDigest {
     '',
   );
 
-  if (d.worstLoss) {
-    const { name, loss, ads } = d.worstLoss;
-    const action = {
-      uz: ads >= loss ? 'Reklama ulushini tekshiring.' : 'Narx va tannarxni tekshiring.',
-      ru: ads >= loss ? 'Проверьте долю рекламы.' : 'Проверьте цену и себестоимость.',
-      en: ads >= loss ? 'Check ad spend.' : 'Check price and unit cost.',
-    };
-    lines.push('⚠️ ' + escapeHtml(cut(name)) + ' · <b>−' + money(loss) + '</b>. ' + action[lang], '');
-  }
+  const warnings = weeklyWarnings(d, lang);
+  if (warnings.length) lines.push(...warnings.map(line => '⚠️ ' + escapeHtml(line)), '');
   if (d.noOrders) lines.push(T.noOrders);
   else if (d.top.length > 0) {
     lines.push(`🏆 <b>${T.top}</b>`);
@@ -981,6 +1025,16 @@ export async function runDigest(due: DigestDue, opts: RunDigestOptions = {}): Pr
     }
 
     const msg = renderDigest(data, lang);
+    const warnings = weeklyWarnings(data, lang);
+    if (warnings.length) {
+      // The digest itself delivers Telegram. sentAt excludes this inbox copy from the bot watcher.
+      await prisma.notification.create({ data: {
+        id: 'weekly_' + claimId, userId: m.user.id, type: 'warning', channel: 'app', sentAt: now,
+        title: cut(data.companyName, 80) + ' · ' + DICT[lang].weekly,
+        body: spanLabel(data.period) + '\n' + warnings.join('\n'),
+        link: data.worstLoss || data.adRisk ? '/product-profit' : '/dashboard',
+      } }).catch(() => { stats.errors += 1; });
+    }
     const markup = msg.button.url ? { inline_keyboard: [[{ text: msg.button.text, url: msg.button.url }]] } : undefined;
     // Yuborish xatosi qolgan a'zolarni to'xtatmasin — band qilingan yozuv "xato" bo'lib qoladi
     const ok = await transport.message(chatId, msg.text, { markup }).catch(() => false);
