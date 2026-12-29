@@ -4,6 +4,9 @@ import type { FeatureAccess, FeatureId, ViewSettingsSection } from '@savdoiq/sha
 import {
   ArrowRight,
   BadgeCheck,
+  BellRing,
+  Bot,
+  CalendarClock,
   ChevronDown,
   ExternalLink,
   Eye,
@@ -18,6 +21,7 @@ import {
   Search,
   Send,
   ShoppingBag,
+  TrendingUp,
   UserPlus,
   Wallet,
   Warehouse,
@@ -29,16 +33,17 @@ import { isMacLike } from '@/components/palette/PaletteTrigger';
 import { BOT_URL } from '@/lib/bot';
 import { prefetchPage } from '@/lib/lazyPage';
 import { cn } from '@/lib/utils';
-import { useCanOpen, useCanSeeSettings, useView } from '@/lib/view';
+import { dayMonth } from '@/lib/humanDate';
+import { useCanOpen, useCanSeeSettings, useSeesMoney, useView } from '@/lib/view';
 import { useSession } from '@/store/session';
 import { useUi } from '@/store/ui';
 import { translate, useLang, useT } from '@/i18n';
 import '@/components/team/i18n';
+import { NEWS_RELEASE_ID } from './release';
 import './i18n';
 
 /**
- * "Yangiliklar" oynasi — 2026-12-20 relizi (GROUPS) va undan oldingisi,
- * 2026-10-27 (PREV_GROUPS, oynaning pastida yig'ilgan holda).
+ * "Yangiliklar" oynasida joriy reliz ochiq, avvalgilari yig'ilgan.
  *
  * Har qator o'z sahifasiga olib boradi. Qaysi qator qanday ko'rinishi yon
  * menyu bilan BIR XIL qoidadan:
@@ -76,6 +81,7 @@ interface NewsItem {
   k: string;
   target: Target;
   gate?: Gate;
+  money?: boolean;
 }
 
 interface NewsGroup {
@@ -92,8 +98,48 @@ const settings = (section: ViewSettingsSection): Target => ({ kind: 'settings', 
 const feat = (feature: FeatureId, fullOnly = false): Gate => ({ feature, fullOnly });
 const TEAM: Gate = { team: true };
 
-/** 2026-12-20 relizi */
 const GROUPS: NewsGroup[] = [
+  {
+    k: 'profit',
+    icon: Bot,
+    tone: 'brand',
+    items: [
+      { k: 'assistant', target: page('/dashboard#assistant'), gate: feat('dashboard_realtime'), money: true },
+      { k: 'ads', target: page('/product-profit'), gate: feat('unit_economics'), money: true },
+      { k: 'sku', target: page('/unit-economics'), gate: feat('unit_economics'), money: true },
+      { k: 'promo', target: page('/promos'), gate: feat('promos'), money: true },
+    ],
+  },
+  {
+    k: 'planning',
+    icon: CalendarClock,
+    tone: 'violet',
+    items: [
+      { k: 'budget', target: page('/planner'), gate: feat('planner', true), money: true },
+      { k: 'cash', target: page('/payout'), gate: feat('unit_economics'), money: true },
+    ],
+  },
+  {
+    k: 'market',
+    icon: TrendingUp,
+    tone: 'info',
+    items: [
+      { k: 'prices', target: page('/price-map'), gate: feat('price_map') },
+      { k: 'funnel', target: page('/funnel'), gate: feat('sales_analytics') },
+    ],
+  },
+  {
+    k: 'daily',
+    icon: BellRing,
+    tone: 'warn',
+    items: [
+      { k: 'reminders', target: page('/reminders') },
+      { k: 'menu', target: { kind: 'none' } },
+    ],
+  },
+];
+
+const DECEMBER_GROUPS: NewsGroup[] = [
   {
     k: 'year',
     icon: PartyPopper,
@@ -130,8 +176,7 @@ const GROUPS: NewsGroup[] = [
   },
 ];
 
-/** 2026-10-27 relizi — oynada "Oldingi yangilanish" ostida */
-const PREV_GROUPS: NewsGroup[] = [
+const OCTOBER_GROUPS: NewsGroup[] = [
   {
     k: 'finance',
     icon: Wallet,
@@ -252,13 +297,14 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
   const canOpen = useCanOpen();
   const canSee = useCanSeeSettings();
   const view = useView();
+  const money = useSeesMoney();
   const features = useSession((s) => s.me?.features);
   const members = useSession((s) => s.me?.limits.members ?? 1);
   const keys = isMacLike() ? '⌘K' : 'Ctrl+K';
 
-  const [showPrev, setShowPrev] = useState(false);
+  const [archive, setArchive] = useState<string | null>(null);
 
-  const { groups, prevGroups, hiddenCount, anyLocked } = useMemo(() => {
+  const { groups, archives, hiddenCount, anyLocked } = useMemo(() => {
     const accessOf = (gate?: Gate): FeatureAccess => {
       if (!gate) return 'full';
       if ('team' in gate) return members > 1 ? 'full' : 'off';
@@ -266,7 +312,7 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
       return gate.fullOnly && a !== 'full' ? 'off' : a;
     };
     const visible = (target: Target): boolean => {
-      if (target.kind === 'page') return canOpen(target.to);
+      if (target.kind === 'page') return canOpen(target.to.split(/[?#]/)[0]);
       if (target.kind === 'settings') return canSee(target.section);
       return true;
     };
@@ -277,7 +323,7 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
         .map((g) => {
           const rows: Row[] = [];
           for (const item of g.items) {
-            if (!visible(item.target)) {
+            if (!visible(item.target) || (item.money && !money)) {
               hidden += 1;
               continue;
             }
@@ -294,9 +340,12 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
         })
         .filter((g) => g.rows.length > 0);
     const current = build(GROUPS);
-    const prev = build(PREV_GROUPS);
-    return { groups: current, prevGroups: prev, hiddenCount: hidden, anyLocked: locked };
-  }, [features, members, canOpen, canSee, lang, keys]);
+    const archives = [
+      { date: '2026-12-20', groups: build(DECEMBER_GROUPS) },
+      { date: '2026-10-27', groups: build(OCTOBER_GROUPS) },
+    ].filter((entry) => entry.groups.length > 0);
+    return { groups: current, archives, hiddenCount: hidden, anyLocked: locked };
+  }, [features, members, canOpen, canSee, money, lang, keys]);
 
   const openPalette = () => {
     onClose();
@@ -419,7 +468,7 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
       onClose={onClose}
       size="xl"
       title={t('title')}
-      description={t('subtitle')}
+      description={t('subtitle', { date: dayMonth(NEWS_RELEASE_ID, lang), year: NEWS_RELEASE_ID.slice(0, 4) })}
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 text-xs leading-5 text-muted">
@@ -448,24 +497,26 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
 
       {renderGroups(groups)}
 
-      {/* Oldingi reliz — yig'ilgan: yangisi ko'rinib tursin, eskisi bir bosishda */}
-      {prevGroups.length > 0 ? (
-        <div className="mt-1">
-          <button
-            type="button"
-            onClick={() => setShowPrev((v) => !v)}
-            aria-expanded={showPrev}
-            className="focusable flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-left text-sm font-semibold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
-          >
-            {t('prev.toggle')}
-            <ChevronDown
-              aria-hidden
-              className={cn('h-4 w-4 shrink-0 text-muted transition-transform duration-200', showPrev && 'rotate-180')}
-            />
-          </button>
-          {showPrev ? <div className="mt-3">{renderGroups(prevGroups)}</div> : null}
-        </div>
-      ) : null}
+      {archives.map(({ date, groups: previous }) => {
+        const expanded = archive === date;
+        return (
+          <div className="mt-2" key={date}>
+            <button
+              type="button"
+              onClick={() => setArchive(expanded ? null : date)}
+              aria-expanded={expanded}
+              className="focusable flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2.5 text-left text-sm font-semibold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              {t('prev.toggle', { date: dayMonth(date, lang) })}
+              <ChevronDown
+                aria-hidden
+                className={cn('h-4 w-4 shrink-0 text-muted transition-transform duration-200', expanded && 'rotate-180')}
+              />
+            </button>
+            {expanded ? <div className="mt-3">{renderGroups(previous)}</div> : null}
+          </div>
+        );
+      })}
     </Modal>
   );
 }

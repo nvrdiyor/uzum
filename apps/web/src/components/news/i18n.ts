@@ -1,8 +1,7 @@
 import { registerNamespace } from '@/i18n';
 
 /*
- * "Yangiliklar" oynasi matnlari: 2026-12-20 relizi (year, live, mobile,
- * orders) va oldingi 2026-10-27 relizi (qolgan guruhlar). Faqat oyna bo'lagi bilan
+ * "Yangiliklar" oynasining joriy va arxiv matnlari faqat oyna bilan
  * yuklanadi. Profil menyusidagi nom — umumiy lug'atda (menu.news), Ctrl+K
  * dagi amal — palette lug'atida (action.news).
  *
@@ -13,8 +12,26 @@ import { registerNamespace } from '@/i18n';
 registerNamespace('news', {
   uz: {
     title: 'Yangiliklar',
-    subtitle: '20-dekabr 2026 · SavdoIQ’ga nimalar qo‘shildi',
-    'prev.toggle': 'Oldingi yangilanish · 27-oktabr',
+    subtitle: '{date} {year} · SavdoIQ’ga nimalar qo‘shildi',
+    'prev.toggle': 'Oldingi yangilanish · {date}',
+
+    'g.profit': 'Foyda va reklama',
+    'profit.assistant': 'Savdo yordamchisidan “Nega foyda kamaydi?” deb so‘rang. Javobni hisobotlaringizdan olasiz.',
+    'profit.ads': 'Har bir mahsulotda reklama tushumning necha foizini olganini va zararsizlik chegarasini ko‘ring.',
+    'profit.sku': 'SKU foydasida reklama va saqlash xarajatlari hisobga olinadi. Excel hisobida ham shu summalar bor.',
+    'profit.promo': 'Aksiyadagi taxminiy foyda oxirgi 30 kunlik reklama ulushini ham hisobga oladi.',
+
+    'g.planning': 'Xarid va pul oqimi',
+    'planning.budget': 'Rejalashtiruvchiga budjetni kiriting. Qaysi tovardan qancha olish mumkinligini ko‘rasiz.',
+    'planning.cash': 'Barcha do‘konlarni tanlab, pul kalendarida kelgusi 30 kunda qaysi kuni pul yetmay qolishini tekshiring.',
+
+    'g.market': 'Narxlar va sotuv',
+    'market.prices': 'CSV yoki TSV faylidan raqobatchilar narxlarini yuklang va qidiruvdagi o‘rinlarni solishtiring.',
+    'market.funnel': 'Uzum’dagi ko‘rsatish, kartochka ochilishi va savatga qo‘shish sonlarini kiriting. Xaridorlarni qaysi bosqichda yo‘qotayotganingizni ko‘rasiz.',
+
+    'g.daily': 'Kundalik ishlar',
+    'daily.reminders': 'Eslatmaga vaqt belgilang. Xabar SavdoIQ’da va ulangan Telegram botida keladi.',
+    'daily.menu': 'Yon menyudan bo‘lim qidiring, yulduzcha bilan sevimlilarga qo‘shing yoki keraksizlarini yashiring.',
 
     'g.year': 'Yil yakunlari',
     'year.review':
@@ -100,8 +117,26 @@ registerNamespace('news', {
 
   ru: {
     title: 'Что нового',
-    subtitle: '20 декабря 2026 · что появилось в SavdoIQ',
-    'prev.toggle': 'Предыдущее обновление · 27 октября',
+    subtitle: '{date} {year} · что появилось в SavdoIQ',
+    'prev.toggle': 'Предыдущее обновление · {date}',
+
+    'g.profit': 'Прибыль и реклама',
+    'profit.assistant': 'Спросите помощника по продажам «Почему упала прибыль?». Он ответит по вашим отчётам.',
+    'profit.ads': 'Для каждого товара видны доля рекламы в выручке и порог безубыточности.',
+    'profit.sku': 'Прибыль по SKU учитывает рекламу и хранение. Эти расходы есть и в Excel.',
+    'profit.promo': 'Прогноз прибыли по акции учитывает долю рекламы за последние 30 дней.',
+
+    'g.planning': 'Закупки и деньги',
+    'planning.budget': 'Укажите бюджет в планировщике и узнайте, какие товары и в каком количестве можно закупить.',
+    'planning.cash': 'Выберите все магазины и проверьте в календаре выплат, когда в ближайшие 30 дней может не хватить денег.',
+
+    'g.market': 'Цены и продажи',
+    'market.prices': 'Загрузите цены конкурентов из CSV или TSV и сравните позиции в поиске.',
+    'market.funnel': 'Введите показы, открытия карточек и добавления в корзину из Uzum. Воронка покажет, на каком этапе уходят покупатели.',
+
+    'g.daily': 'Ежедневные задачи',
+    'daily.reminders': 'Задайте время напоминания. Уведомление придёт в SavdoIQ и в подключённый Telegram-бот.',
+    'daily.menu': 'Ищите разделы в боковом меню, отмечайте избранные звёздочкой и скрывайте ненужные.',
 
     'g.year': 'Итоги года',
     'year.review':
@@ -187,8 +222,26 @@ registerNamespace('news', {
 
   en: {
     title: 'What’s new',
-    subtitle: 'December 20, 2026 · what’s new in SavdoIQ',
-    'prev.toggle': 'Previous update · October 27',
+    subtitle: '{date}, {year} · what’s new in SavdoIQ',
+    'prev.toggle': 'Previous update · {date}',
+
+    'g.profit': 'Profit and advertising',
+    'profit.assistant': 'Ask the sales assistant “Why did profit fall?” to get an answer based on your reports.',
+    'profit.ads': 'See how much of each product’s revenue went to ads and check its break-even ad rate.',
+    'profit.sku': 'Profit by SKU now includes ad and storage costs, including in Excel exports.',
+    'profit.promo': 'Promotion estimates use your ad spend as a share of revenue over the last 30 days.',
+
+    'g.planning': 'Purchases and cash flow',
+    'planning.budget': 'Enter a budget in the planner to see which products to order and how many you can afford.',
+    'planning.cash': 'Select all stores in the payout calendar to check for potential cash shortfalls in the next 30 days.',
+
+    'g.market': 'Prices and sales',
+    'market.prices': 'Import competitor prices from a CSV or TSV file and compare search rankings.',
+    'market.funnel': 'Enter impressions, product page views and cart additions from Uzum to see where shoppers drop out.',
+
+    'g.daily': 'Daily tasks',
+    'daily.reminders': 'Schedule reminders in SavdoIQ and get alerts in the app and your connected Telegram bot.',
+    'daily.menu': 'Search the sidebar, star your favorite pages and hide the ones you don’t use.',
 
     'g.year': 'Year in review',
     'year.review':

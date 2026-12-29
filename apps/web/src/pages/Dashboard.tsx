@@ -1,5 +1,5 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -510,8 +510,17 @@ const ShopAssistant = lazy(() => import('@/components/dashboard/ShopAssistant'))
 function AssistantPanel({ data }: { data: DashboardResponse }) {
   const [loaded, setLoaded] = useState(false);
   const lang = useLang();
+  const panel = useRef<HTMLDetailsElement>(null);
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (hash !== '#assistant' || !panel.current) return;
+    panel.current.open = true;
+    const frame = requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, key]);
+
   return (
-    <details className="card group" onToggle={e => { if (e.currentTarget.open) setLoaded(true); }}>
+    <details id="assistant" ref={panel} className="card group scroll-mt-24" onToggle={e => { if (e.currentTarget.open) setLoaded(true); }}>
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-display font-semibold text-ink">
         <Bot className="h-5 w-5 text-brand-ink" />
         {{ uz: 'Savdo yordamchisi', ru: 'Помощник по продажам', en: 'Sales assistant' }[lang]}

@@ -1,6 +1,6 @@
 /**
- * "Yangiliklar" oynasining relizi va "ko'rildi" belgisi (2026-10-27;
- * 2026-12-20 relizi: Yil yakunlari, jonli sotuv, pastki menyu).
+ * Reliz sanasi bir vaqtning o'zida oynaning sarlavhasi va ko'rilganlik kaliti.
+ * Yangi relizni NewsDialog va i18n bilan birga yangilang.
  *
  * Belgi foydalanuvchi bo'yicha: bitta brauzerda ikki kishi (masalan, ega va
  * buxgalter) navbat bilan kirsa, oyna har biriga bir martadan chiqadi.
@@ -11,7 +11,7 @@
  * (o'sha holatda "bir marta" NewsHost'dagi shu yuklanish xotirasi bilan).
  */
 
-export const NEWS_RELEASE_ID = '2026-12-20';
+export const NEWS_RELEASE_ID = '2026-12-29';
 
 const KEY_PREFIX = 'sq-news-seen:';
 
