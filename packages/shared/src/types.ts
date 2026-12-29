@@ -104,6 +104,7 @@ export interface StoreSummary {
 }
 
 export interface MeResponse {
+  localAssistant?: boolean;
   user: AuthUser;
   company: CompanySummary | null;
   companies: CompanySummary[];

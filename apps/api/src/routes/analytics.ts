@@ -43,7 +43,8 @@ import {
   type TimeSeriesPoint,
   type TopProductRow,
 } from '@savdoiq/shared';
-import { ah } from '../lib/errors.js';
+import { ah, AppError } from '../lib/errors.js';
+import { assistantRequest, modelReport, pilotAccess, warmModel } from '../services/local-ai.js';
 import { netForDashboard, productSalesNet } from '../services/unit-report.js';
 import { factorNames, profitDecline } from '../services/profit-change.js';
 import { companyCtx, requireAuth, requireCompany } from '../lib/auth.js';
@@ -75,6 +76,19 @@ import { getUzumBalance } from '../services/balance.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
+
+router.post('/assistant', ah(async (req, res) => {
+  const { user, membership, plan } = companyCtx(req);
+  if (!pilotAccess(user.role, membership?.role, plan)) throw AppError.forbidden();
+  if (req.body?.warm === true && Object.keys(req.body).length === 1) {
+    warmModel();
+    res.status(204).end();
+    return;
+  }
+  const input = assistantRequest.parse(req.body);
+  const result = await modelReport(input);
+  res.set('Cache-Control', 'no-store').json({ topic: result });
+}));
 
 /** Widget uchun yengil javob (faqat asosiy 4 ko'rsatkich) */
 export interface KpiResponse {

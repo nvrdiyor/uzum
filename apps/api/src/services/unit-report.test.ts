@@ -25,6 +25,7 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   database.exec(sql.stdout);
   database.close();
 
+  process.env.SAVDOIQ_LOCAL_AI = 'pilot';
   const { prisma } = await import('@savdoiq/db');
   const { createApp } = await import('../app.js');
   const { createSession } = await import('../lib/auth.js');
@@ -51,6 +52,23 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
     assert.equal(res.status, 200, path + ' ' + res.status);
     return res;
   }
+  await suite.test('the local AI endpoint is limited to the admin owner and never accepts another company', async () => {
+    const post = (body: object, company?: string) => fetch(base + '/analytics/assistant', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token,
+        ...(company ? { 'x-company-id': company } : {}) }, body: JSON.stringify(body),
+    });
+    assert.equal((await post({ question: 'Budget' })).status, 403);
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'admin' } });
+    try {
+      assert.equal((await post({ question: 'Sales' }, 'another-company')).status, 403);
+      assert.equal((await post({ question: 'a'.repeat(201) })).status, 400);
+      assert.equal((await post({ question: 'Sales', companyId })).status, 400);
+      const me = await (await get('/auth/me')).json() as { localAssistant: boolean };
+      assert.equal(me.localAssistant, true);
+    } finally {
+      await prisma.user.update({ where: { id: owner.id }, data: { role: 'user' } });
+    }
+  });
   const now = new Date();
   const day = toBusinessDate(now);
   const period = '?from=' + day + '&to=' + day;

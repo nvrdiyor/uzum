@@ -53,6 +53,7 @@ import {
   verifyTelegramLogin,
 } from '../lib/crypto.js';
 import { getSyncStatus } from '../services/sync.js';
+import { pilotAccess } from '../services/local-ai.js';
 import { env } from '../env.js';
 
 const router = Router();
@@ -813,6 +814,7 @@ router.get(
       subscription: toSubscriptionSummary(subscription),
       stores,
       features: featureMap(planId),
+      localAssistant: pilotAccess(user.role, chosen?.role, planId),
       limits: {
         stores: limits.stores,
         cabinets: limits.cabinets,
