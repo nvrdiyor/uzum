@@ -226,6 +226,7 @@ export default function Funnel() {
   const t = useT('funnel');
   const f = useFormat();
   const q = usePeriodQuery();
+  const shop = useSession(s => s.me?.stores.find(store => store.id === q.storeId)?.uzumShopId) ?? q.storeId ?? 'all';
   const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const [filter, setFilter] = useState<RowFilter>('all');
 
@@ -451,7 +452,7 @@ export default function Funnel() {
       {header}
       <FilterBar />
 
-      <Traffic key={trafficKey} storageKey={trafficKey} data={data} />
+      <Traffic key={trafficKey} storageKey={trafficKey} shop={shop} data={data} />
       {isEmpty ? (
         <Card>
           <EmptyState icon={<ShoppingBag className="h-6 w-6" />} title={t('empty.title')} hint={t('empty.hint')} />

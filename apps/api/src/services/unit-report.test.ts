@@ -132,6 +132,21 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   await prisma.membership.update({ where: { id: membership.id }, data: { view: 'warehouse' } });
   assert.equal((await staffGet('/planner/budget')).status, 403);
   assert.equal((await staffGet('/debts/forecast')).status, 403);
+  await suite.test('Price snapshots merge by ID and date and stay private to each member', async () => {
+    const row = { id: '12', date: day, product: 'Mouse', category: 'PC', keyword: '', sales: null, position: null, price: 90000 };
+    const upload = (rows: unknown[], key = token) => fetch(base + '/competitors/history', {
+      method: 'POST', headers: {Authorization: 'Bearer ' + key, 'Content-Type': 'application/json'}, body: JSON.stringify({ rows }),
+    });
+    assert.equal((await upload([row])).status, 200);
+    const merge = await upload([row, { ...row, date: toBusinessDate(addDays(now, -1)) }]);
+    assert.equal(((await merge.json()) as { rows: unknown[] }).rows.length, 2);
+    assert.equal((await upload([{ ...row, price: 100 }])).status, 409);
+    assert.equal((await upload([{ ...row, date: '2026-02-30' }])).status, 400);
+    assert.equal((await upload([row], staffToken)).status, 403);
+    const other = await staffGet('/competitors/history');
+    if (other.status === 200) assert.deepEqual((await other.json() as { rows: unknown[] }).rows, []);
+    else assert.equal(other.status, 403);
+  });
   const products = await (await get('/products/profit' + period)).json() as { totals: { netProfit: number } };
   assert.equal(products.totals.netProfit, 98000);
   const book = new ExcelJS.Workbook();

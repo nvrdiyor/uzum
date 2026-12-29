@@ -28,6 +28,7 @@
  */
 import { Router } from 'express';
 import { z } from 'zod';
+import { appendMarket, memberMarket } from '../services/member-analysis.js';
 import { prisma } from '@savdoiq/db';
 import type { Prisma } from '@savdoiq/db';
 import {
@@ -83,6 +84,14 @@ router.use(requireAuth, requireCompany, requireFeature('price_map'));
 
 /** Yozish — egasi va menejer; kuzatuvchi (viewer) faqat ko'radi */
 const canWrite = requireRole('owner', 'manager');
+
+router.get('/history', ah(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await memberMarket(companyCtx(req).membership!.id));
+}));
+router.post('/history', canWrite, ah(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await appendMarket(companyCtx(req).membership!.id, req.body));
+}));
+
 const isWriter = (role: string | undefined): boolean => role === 'owner' || role === 'manager';
 
 /**

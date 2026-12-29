@@ -153,8 +153,20 @@ model Membership {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  analysis MemberAnalysis?
+
   @@unique([userId, companyId])
   @@index([companyId])
+}
+
+/// Faqat shu kompaniyadagi a’zoga tegishli, foydalanuvchi o‘zi saqlagan ma’lumotlar.
+model MemberAnalysis {
+  membershipId  String     @id
+  membership    Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  marketHistory String     @default("[]")
+  marketVersion Int        @default(0)
+  cashExtras    String     @default("[]")
+  cashVersion   Int        @default(0)
 }
 
 model CompanySetting {

@@ -1,35 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, TrendingUp } from '@/components/icons';
+import { api } from '@/lib/api';
+import { useSession } from '@/store/session';
+import { useView } from '@/lib/view';
+import { viewAllowsApi } from '@savdoiq/shared';
 import { useFormat, useLang } from '@/i18n';
 import { marketColumns, marketLimit, marketSummary, readMarket } from '@/lib/market-snapshots';
 
 const template = marketColumns.join(',') + '\n';
 const words = {
   uz: {
+    save: 'Tarixga qo‘shish', restore: 'Saqlangan tarix', done: 'Shaxsiy tarixingizga saqlandi.',
+    missing: 'Hali saqlangan narxlar yo‘q.', conflict: 'Shu sana va ID uchun boshqa qiymat bor. Tarixni ochib tekshiring.', unavailable: 'Tarixni olish yoki saqlash imkoni bo‘lmadi. Hajm chegarasi 2 MB.',
     title: 'Bozor narxlari va trendlar', open: 'CSV yoki TSV fayl', watch: 'Faylni kuzatish', stop: 'Kuzatishni to‘xtatish',
-    hint: 'O‘zingiz olgan kuzatuvlarni bitta faylda saqlang. Har bir tovar ID va sana uchun bir qator. Narx so‘mda, sotuv bir xil uzunlikdagi davr uchun donada. Sotuv, kalit so‘z va o‘rin ixtiyoriy. Fayl serverga yuborilmaydi.',
+    hint: 'O‘zingiz olgan kuzatuvlarni bitta faylda saqlang. Har bir tovar ID va sana uchun bir qator. Narx so‘mda, sotuv bir xil uzunlikdagi davr uchun donada. Sotuv, kalit so‘z va o‘rin ixtiyoriy. “Tarixga qo‘shish” bosilgandagina jadval hisobingizga yuboriladi.',
     template: 'Shablonni yuklash', monitoring: 'Bu sahifa ochiq turganda tanlangan fayldagi o‘zgarishlar avtomatik o‘qiladi.',
     invalid: 'Faylni tekshiring. Ko‘pi bilan 2 MB va 15 000 qator. Xato qator', failed: 'Fayl o‘qilmadi. Uni qayta tanlang.',
     item: 'Tovar', price: 'Narx', sales: 'Sotuv', rank: 'Qidiruvdagi o‘rin', date: 'Sana', search: 'Tovar, ID yoki so‘z',
-    category: 'Kategoriya bo‘yicha sotuv', note: 'Faqat fayldagi ma’lumotlar. Kategoriya farqi oxirgi ikki sanada ham bo‘lgan tovarlar bo‘yicha. Tovarlar o‘zining oldingi yozuvi bilan solishtiriladi.',
+    category: 'Kategoriya bo‘yicha sotuv', note: 'Siz kiritgan kuzatuvlar. Kategoriya farqi oxirgi ikki sanada ham bo‘lgan tovarlar bo‘yicha. Tovarlar o‘zining oldingi yozuvi bilan solishtiriladi.',
     count: 'Narxi tushgan tovarlar', more: 'Yana ko‘rsatish', clear: 'Tozalash', none: 'Mos tovar yo‘q',
   },
   ru: {
+    save: 'Добавить в историю', restore: 'История на сервере', done: 'Сохранено в личной истории.',
+    missing: 'История пока пуста.', conflict: 'На эту дату и ID уже записано другое значение. Проверьте историю.', unavailable: 'Не удалось открыть или сохранить историю. Лимит 2 МБ.',
     title: 'Рыночные цены и тренды', open: 'Файл CSV или TSV', watch: 'Следить за файлом', stop: 'Остановить',
-    hint: 'Все наблюдения в одном файле. Одна строка на дату и ID товара. Цена в сумах, продажи в штуках за равные периоды. Продажи, запрос и позиция необязательны. Файл остаётся в браузере.',
+    hint: 'Все наблюдения в одном файле. Одна строка на дату и ID товара. Цена в сумах, продажи в штуках за равные периоды. Продажи, запрос и позиция необязательны. Данные отправляются в ваш аккаунт только по кнопке «Добавить в историю».',
     template: 'Скачать шаблон', monitoring: 'Пока страница открыта, изменения выбранного файла считываются автоматически.',
     invalid: 'Проверьте файл. До 2 МБ и 15 000 строк. Ошибка в строке', failed: 'Файл недоступен. Выберите его снова.',
     item: 'Товар', price: 'Цена', sales: 'Продажи', rank: 'Позиция в поиске', date: 'Дата', search: 'Товар, ID или запрос',
-    category: 'Продажи по категориям', note: 'Только данные файла. Динамика категорий по общим товарам двух последних дат. Товары сравниваются с предыдущей записью.',
+    category: 'Продажи по категориям', note: 'Только ваши наблюдения. Динамика категорий по общим товарам двух последних дат. Товары сравниваются с предыдущей записью.',
     count: 'Снизилась цена', more: 'Показать ещё', clear: 'Очистить', none: 'Нет совпадений',
   },
   en: {
+    save: 'Add to history', restore: 'Saved history', done: 'Saved to your personal history.',
+    missing: 'No saved prices yet.', conflict: 'Different values exist for the same date and ID. Review saved history.', unavailable: 'Could not load or save history. Limit 2 MB.',
     title: 'Market prices and trends', open: 'CSV or TSV file', watch: 'Watch file', stop: 'Stop watching',
-    hint: 'Use one file for all observations, one row per date and product ID. Price in UZS, sales in units over equal periods. Sales, keyword and rank are optional. Files stay in this browser.',
+    hint: 'Use one file for all observations, one row per date and product ID. Price in UZS, sales in units over equal periods. Sales, keyword and rank are optional. Data stays in this browser until you choose “Add to history”.',
     template: 'Download template', monitoring: 'Changes to the selected file are read automatically while this page stays open.',
     invalid: 'Check file size (2 MB) and length (15,000 rows). Invalid line', failed: 'Cannot read file. Choose the file again.',
     item: 'Product', price: 'Price', sales: 'Sales', rank: 'Search rank', date: 'Date', search: 'Product, ID or keyword',
-    category: 'Sales by category', note: 'File data only. Category changes use products on both latest dates. Products compare against their previous record.',
+    category: 'Sales by category', note: 'Only observations you provided. Category changes use products on both latest dates. Products compare against their previous record.',
     count: 'Price drops', more: 'Show more', clear: 'Clear', none: 'No matches',
   },
 };
@@ -40,6 +50,11 @@ const btn = 'focusable cursor-pointer rounded-lg border border-line px-3 py-2 te
 export function MarketData() {
   const t = words[useLang()];
   const f = useFormat();
+  const view = useView();
+  const role = useSession(s => s.me?.company?.role);
+  const canSave = (role === 'owner' || role === 'manager') && viewAllowsApi(view, 'POST', '/competitors/history');
+  const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(false);
   const [data, setData] = useState<ReturnType<typeof marketSummary>>();
   const [handle, setHandle] = useState<Handle>();
   const [error, setError] = useState('');
@@ -48,7 +63,28 @@ export function MarketData() {
   const sequence = useRef(0);
   const picker = typeof window !== 'undefined' && (window as Window & { showOpenFilePicker?: Picker }).showOpenFilePicker;
 
+  async function history(save: boolean) {
+    type History = { rows: ReturnType<typeof readMarket> };
+    const current = ++sequence.current;
+    setPending(true);
+    setNotice('');
+    setError('');
+    try {
+      const result = save && data
+        ? await api.post<History>('/competitors/history', { rows: data.products.flatMap(p => p.history) })
+        : await api.get<History>('/competitors/history');
+      if (current !== sequence.current) return;
+      if (!result.rows.length) { setNotice(t.missing); return; }
+      setData(marketSummary(result.rows));
+      setSearch('');
+      if (save) setNotice(t.done);
+    } catch (err) {
+      if (current === sequence.current) setError((err as { status?: number }).status === 409 ? t.conflict : t.unavailable);
+    } finally { setPending(false); }
+  }
+
   async function loadFile(file: File) {
+    setNotice('');
     const current = ++sequence.current;
     try {
       if (file.size > marketLimit) throw new Error('1');
@@ -114,10 +150,13 @@ export function MarketData() {
           }} />
         </label>
         {picker && <button className={btn} onClick={() => handle ? setHandle(undefined) : void watch()}>{handle ? t.stop : t.watch}</button>}
+        {!handle && <button disabled={pending} className={btn} onClick={() => void history(false)}>{t.restore}</button>}
+        {canSave && data && !handle && <button disabled={pending} className="btn-primary rounded-lg px-3 py-2 text-xs" onClick={() => void history(true)}>{t.save}</button>}
         {(data || error) && <button className={btn} onClick={() => {
-          sequence.current++; setHandle(undefined); setData(undefined); setSearch(''); setError('');
+          sequence.current++; setNotice(''); setHandle(undefined); setData(undefined); setSearch(''); setError('');
         }}>{t.clear}</button>}
       </div>
+      {notice && <p role="status" className="text-xs text-brand-ink">{notice}</p>}
       {handle && <p className="text-xs text-brand-ink">{t.monitoring}</p>}
       {error && <p role="alert" className="text-danger-ink">{error}</p>}
       {data && <>
