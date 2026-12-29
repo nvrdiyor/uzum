@@ -37,6 +37,8 @@ import { DataFreshness } from '@/components/trust/DataFreshness';
 import { CostCoverage } from '@/components/trust/CostCoverage';
 import { ComparePeriodChip } from '@/components/trust/ComparePeriod';
 import { MoneyFlow } from '@/components/dashboard/MoneyFlow';
+import { ShopAssistant } from '@/components/dashboard/ShopAssistant';
+import { useSession } from '@/store/session';
 import { InsightsBlock } from '@/components/dashboard/InsightsBlock';
 import { MarginRoiCard, PayoutsCard, StockValueCard } from '@/components/dashboard/SummaryRow';
 import { ExpensesCard } from '@/components/dashboard/ExpensesCard';
@@ -503,6 +505,7 @@ function mapLabel(r: TopProductRow): { name: string; label: string } {
 
 export default function Dashboard() {
   const t = useT('dashboard');
+  const scope = useSession(s => [s.me?.user.id, s.me?.company?.id].join(':'));
   const f = useFormat();
   const q = usePeriodQuery();
   const [metric, setMetric] = useState<MetricKey>('revenue');
@@ -872,6 +875,7 @@ export default function Dashboard() {
 
         {/* 3. Davr xulosalari — tanlangan davrda nima bo'ldi (vazifalardan farqli, davrga bog'liq) */}
         <PlanGate feature="dashboard_realtime">
+          {money && <ShopAssistant key={[scope, q.storeId, q.from, q.to, q.compare].join(':')} data={data} />}
           <InsightsBlock items={data.insights} />
         </PlanGate>
 
