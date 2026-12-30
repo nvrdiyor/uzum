@@ -157,6 +157,7 @@ export const VIEW_TEMPLATES: Record<MemberView, ViewTemplate> = {
     home: '/dashboard',
     pages: [
       '/dashboard',
+      '/ai',
       '/sales',
       '/payout',
       '/reports',

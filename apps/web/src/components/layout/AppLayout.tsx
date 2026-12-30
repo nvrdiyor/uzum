@@ -84,7 +84,8 @@ export function AppLayout() {
         <div className="lg:pl-[var(--pl)]" style={{ ['--pl' as string]: rail ? 'var(--sq-rail)' : 'var(--sq-sidebar)' }}>
           <Topbar />
           <SyncBanner />
-          <main className="mx-auto w-full max-w-[1600px] px-4 pb-[calc(var(--sq-tabbar)+4rem)] pt-5 sm:px-6">
+          <main className={'mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 ' +
+            (location.pathname === '/ai' ? 'pb-[calc(var(--sq-tabbar)+1rem)]' : 'pb-[calc(var(--sq-tabbar)+4rem)]')}>
             {/*
               key AYNAN Suspense'da turishi shart.
               Ilgari u ichkaridagi motion.div da edi: chegara qayta yaratilmasdi,

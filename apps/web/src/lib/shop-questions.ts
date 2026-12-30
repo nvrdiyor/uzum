@@ -1,5 +1,5 @@
 // Mahalliy tasniflash. Har bir savolga eng yaqin namunani so‘z bo‘laklaridan
-// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Savol serverga ketmaydi.
+// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida noaniq savollar mahalliy Qwen modeliga ham beriladi.
 const examples = {
   batch: ['partiya', 'partiyam ozini oqladimi', 'qaysi partiyam hali ozini oqlamadi', 'партия', 'окупилась ли партия', 'batch payback'],
   profit: ['foyda', 'qancha foyda qildim', 'sof foydam nega kamaydi', 'nega foyda tushdi', 'marja qancha', 'qancha daromad oldim', 'почему упала прибыль', 'маржа', 'чистая прибыль', 'net profit', 'profit margin', 'why did profit fall'],
@@ -14,6 +14,9 @@ const examples = {
 export type Topic = keyof typeof examples;
 export function clean(text: string) {
   return text.toLowerCase().replace(/['’‘ʻʼ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+export function chatGreeting(text: string) {
+  return /^(salom|assalomu alaykum|assalom|nima qila olasan|yordam|hello|hi|help|what can you do|привет|здравствуйте|что ты умеешь|помощь)$/.test(clean(text));
 }
 function vector(text: string) {
   const v = new Set<string>();

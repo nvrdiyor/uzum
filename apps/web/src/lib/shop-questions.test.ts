@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { explicitTopic, questionBudget, questionPeriod, questionTopic } from './shop-questions';
+import { viewAllowsPage } from '@savdoiq/shared';
+import { chatGreeting, explicitTopic, questionBudget, questionPeriod, questionTopic } from './shop-questions';
 
 test('local assistant recognizes supported questions and rejects weak matches', () => {
   const cases = [
@@ -29,4 +30,13 @@ test('shop context distinguishes a budget from revenue and ad loss, and understa
   assert.equal(explicitTopic('Сколько ушло на продвижение?'), 'ads');
   assert.equal(explicitTopic('Omborda necha kunlik zaxira bor?'), 'stock');
   assert.equal(questionPeriod('За 7 дней'), 'last7');
+});
+
+test('assistant page follows financial views and understands help in all three languages', () => {
+  for (const view of [null, 'accountant'] as const) assert.equal(viewAllowsPage(view, '/ai'), true);
+  for (const view of ['warehouse', 'marketer'] as const) assert.equal(viewAllowsPage(view, '/ai'), false);
+  for (const question of ['Assalomu alaykum!', 'Nima qila olasan?', 'Что ты умеешь?', 'Hello!']) {
+    assert.ok(chatGreeting(question));
+  }
+  assert.equal(chatGreeting('Salom, kecha qancha sotdim?'), false);
 });

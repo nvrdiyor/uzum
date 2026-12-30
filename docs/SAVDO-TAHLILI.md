@@ -17,7 +17,7 @@ Yon menyudagi qidiruv yonidan sozlash belgisini bosing. Yulduzcha bandni sevimli
 
 ## Savdo yordamchisi
 
-Boshqaruv panelida **Savdo yordamchisi**ni oching. Masalan, “Bugungi hisobot”, “Nega foyda kamaydi?”, “Reklama xarajati”, mahsulotning to‘liq nomi yoki “10 mln budjet” deb yozing. Aniq savollarga javob brauzerda tayyorlanadi. **SavdoIQ AI** sinovida murakkab savollarni serverning o‘zidagi Qwen3 tahlil qilib, mos hisobotni tanlaydi. Summalar faqat SavdoIQ hisobotidan olinadi. “Qaysi partiyam hali o‘zini oqlamadi?” deb ham so‘rash mumkin. U buyurtma bermaydi va Uzum narxini o‘zgartirmaydi.
+Yon menyudan **SavdoIQ AI** (`/ai`) yoki boshqaruv panelidan **Savdo yordamchisi**ni oching. Chat faqat moliyaviy hisobotlarni ko‘ra oladigan va boshqaruv paneliga to‘liq kiradigan foydalanuvchilar uchun. Suhbat sahifa yopilganda yoki do‘kon, kompaniya, davr o‘zgarganda tozalanadi. Masalan, “Bugungi hisobot”, “Nega foyda kamaydi?”, “Reklama xarajati”, mahsulotning to‘liq nomi yoki “10 mln budjet” deb yozing. Aniq savollarga javob brauzerda tayyorlanadi. **SavdoIQ AI** sinovida murakkab savollarni serverning o‘zidagi Qwen3 tahlil qilib, mos hisobotni tanlaydi. Summalar faqat SavdoIQ hisobotidan olinadi. “Qaysi partiyam hali o‘zini oqlamadi?” deb ham so‘rash mumkin. U buyurtma bermaydi va Uzum narxini o‘zgartirmaydi.
 
 ## Xarid va pul oqimi
 

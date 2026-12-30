@@ -103,8 +103,8 @@ const GROUPS: NewsGroup[] = [
   {
     k: 'advisor', icon: Bot, tone: 'brand',
     items: [
-      { k: 'ai', target: page('/dashboard#assistant'), pilot: true, money: true },
-      { k: 'context', target: page('/dashboard#assistant'), gate: feat('dashboard_realtime'), money: true },
+      { k: 'ai', target: page('/ai'), pilot: true, money: true },
+      { k: 'context', target: page('/ai'), gate: feat('dashboard_realtime'), money: true },
       { k: 'batch', target: page('/batch-profit'), gate: feat('cost_price'), money: true },
     ],
   },

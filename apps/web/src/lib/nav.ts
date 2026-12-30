@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   CalendarClock,
   BellRing,
+  Bot,
   HeartPulse,
   Megaphone,
   TrendingUp,
@@ -74,6 +75,7 @@ export const NAV: NavGroup[] = [
     titleKey: 'group.main',
     items: [
       { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, primary: true, shortKey: 'tab.dashboard' },
+      { to: '/ai', labelKey: 'nav.savdoAI', icon: Bot, feature: 'dashboard_realtime', badge: 'beta' },
       { to: '/reminders', labelKey: 'nav.reminders', icon: BellRing },
       { to: '/sales', labelKey: 'nav.sales', icon: TrendingUp, feature: 'sales_analytics', primary: true, shortKey: 'tab.sales' },
       { to: '/payout', labelKey: 'nav.payout', icon: CalendarClock, feature: 'unit_economics' },

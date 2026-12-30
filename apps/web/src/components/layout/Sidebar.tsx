@@ -74,7 +74,7 @@ function Menu({ onNavigate, top, storageKey }: SidebarProps & { storageKey: stri
   const action = 'focusable flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-25';
   function simpleMenu() {
     const paths = allowed.flatMap(g => g.items).filter(item => !item.primary &&
-      !['/settings', '/stocks', '/cost-price', '/product-profit', '/reminders'].includes(item.to));
+      !['/settings', '/stocks', '/cost-price', '/product-profit', '/reminders', '/ai'].includes(item.to));
     save({ ...defaultMenu, hidden: paths.map(item => item.to) });
   }
 
