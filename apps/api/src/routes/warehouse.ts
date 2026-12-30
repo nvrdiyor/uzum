@@ -42,6 +42,7 @@ import {
   shipmentSchema,
   toISODate,
   toBusinessDate,
+  type ClaimApplication,
   type ClaimRequisites,
   type ClaimRequisitesResponse,
   type LossEvidence,
@@ -76,7 +77,9 @@ import {
   withSoldSkus,
   type SkuInfo,
 } from '../services/common.js';
-import { buildClaimPackage, lineTotal, mergeClaimLines, type ClaimLine } from '../services/claim-docs.js';
+import { applicationKey, applications, changeApplication, loadApplication } from '../services/claim-history.js';
+import { lossWhere, loadLosses, eligibleLoss } from '../services/disposals.js';
+import { buildClaimPackage, packageName, lineTotal, mergeClaimLines, type ClaimLine } from '../services/claim-docs.js';
 import { notifyCompanyOwners } from '../services/notify.js';
 import { loadReturns, returnsRate } from '../services/returns.js';
 import { AUTO_LOSS_SOURCES, getBalanceSummary } from '../services/stock-balance.js';
@@ -614,31 +617,7 @@ function parseEvidence(details: string | null): LossEvidence | null {
   }
 }
 
-/**
- * Yo'qotish yozuvlarini olish uchun umumiy filtr.
- *
- * Hal bo'lmagan yozuv (ochiq yoki da'vo yuborilgan) DAVRDAN QAT'I NAZAR
- * ko'rinadi: yo'qolgan tovar — hozirgi muammo, o'tgan oyning hisoboti emas.
- * Davr faqat yopilgan (qoplangan / rad etilgan) yozuvlarni saralaydi.
- */
-function lossWhere(
-  storeIds: string[],
-  from: Date,
-  toExclusive: Date,
-  q: Record<string, string | undefined>,
-) {
-  const scheme = q.scheme === 'FBO' || q.scheme === 'FBS' ? q.scheme : undefined;
-  const status =
-    q.status && q.status !== 'all' && (LOSS_STATUSES as string[]).includes(q.status) ? q.status : undefined;
-  return {
-    storeId: { in: storeIds },
-    OR: [{ happenedAt: { gte: from, lt: toExclusive } }, { status: { in: ['open', 'claimed'] } }],
-    ...(scheme ? { scheme } : {}),
-    ...(status ? { status } : {}),
-  };
-}
-
-function toLossRow(l: DbLoss, catalog: Map<string, { sku: string; title: string; imageUrl: string | null }>): LossRow {
+function toLossRow(l: DbLoss, catalog: Map<string, SkuInfo>): LossRow {
   const info = l.skuId ? catalog.get(l.skuId) : undefined;
   return {
     id: l.id,
@@ -646,14 +625,16 @@ function toLossRow(l: DbLoss, catalog: Map<string, { sku: string; title: string;
     title: info?.title ?? null,
     imageUrl: info?.imageUrl ?? null,
     type: toLossType(l.type),
-    kind: toLossKind(l.source),
+    kind: l.source === 'utilized' ? 'defect' : toLossKind(l.source),
+    barcode: info?.barcode, uzumSkuId: info?.uzumSkuId,
+    unitPrice: l.source === 'defect' || l.qty <= 0 ? 0 : Math.round(l.amount / l.qty),
     scheme: l.scheme === 'FBS' ? 'FBS' : 'FBO',
     qty: l.qty,
-    amount: round(l.amount),
+    amount: l.source === 'defect' && l.status === 'open' ? 0 : round(l.amount),
     compensated: round(l.compensated),
-    status: toLossStatus(l.status),
+    status: l.source === 'utilized' ? 'utilized' : l.status === 'defective' || (l.source === 'defect' && l.status === 'open') ? 'defective' : toLossStatus(l.status),
     happenedAt: toBusinessDate(l.happenedAt),
-    evidence: parseEvidence(l.details),
+    evidence: l.source === 'defect' ? null : parseEvidence(l.details),
     note: l.note,
   };
 }
@@ -669,7 +650,7 @@ const PRICE_BASIS_LABEL: Record<NonNullable<LossEvidence['comp']>['basis'], stri
 async function openLossSummary(storeIds: string[]): Promise<LossesResponse['open']> {
   if (storeIds.length === 0) return { count: 0, qty: 0, amount: 0 };
   const agg = await prisma.lossRecord.aggregate({
-    where: { storeId: { in: storeIds }, status: 'open' },
+    where: { storeId: { in: storeIds }, status: 'open', ...eligibleLoss },
     _count: true,
     _sum: { qty: true, amount: true },
   });
@@ -691,7 +672,7 @@ function evidenceLines(r: LossRow): string[] {
 
   if (r.kind === 'balance') {
     const terms = [`qabul qilingan ${n(e.accepted)}`, `sotilgan ${n(e.sold)}`];
-    if (e.returnedToSeller) terms.push(`sotuvchiga qaytarilgan ${n(e.returnedToSeller)}`);
+    if (e.returnedToSeller) terms.push(`qaytarish va utilizatsiya hujjatlari bo‘yicha ${n(e.returnedToSeller)}`);
     terms.push(`omborda ${n(e.onHand)}`);
     if (e.held) terms.push(`omborda sotuvdan tashqari ${n(e.held)}`);
     if (e.inReturn) terms.push(`qaytishi kutilmoqda ${n(e.inReturn)}`);
@@ -748,30 +729,12 @@ router.get(
       return;
     }
 
-    const [losses, catalog, balance, open] = await Promise.all([
-      prisma.lossRecord.findMany({
-        where: lossWhere(storeIds, range.from, range.toExclusive, q),
-        orderBy: { happenedAt: range.order === 'asc' ? 'asc' : 'desc' },
-      }),
-      getSkuCatalog(storeIds, true),
+    const [{ records, catalog, utilizedQty }, balance, open] = await Promise.all([
+      loadLosses(storeIds, range, q),
       getBalanceSummary(storeIds),
       openLossSummary(storeIds),
     ]);
-
-    /*
-     * Qidiruv — umumiy qoida (services/common.ts skuInfoMatches): nom, SKU
-     * kodi, shtrix-kod, Uzum ID yoki havola. Ilgari `${sku} ${title}`
-     * .toLowerCase() edi (2026-10-24). SKU'si katalogda yo'q yozuv avvalgidek
-     * topilmaydi — uning nomi ham, kodi ham yo'q.
-     */
-    const query = parseSkuQuery(range.search);
-    const rows = losses
-      .filter((l) => {
-        if (!query) return true;
-        const info = l.skuId ? catalog.get(l.skuId) : undefined;
-        return info ? skuInfoMatches(info, query) : false;
-      })
-      .map((l) => toLossRow(l, catalog));
+    const rows = records.map(l => toLossRow(l, catalog));
 
     // Yig'indi ko'rinib turgan (filtrlangan) satrlar bo'yicha hisoblanadi
     const skuIds = new Set<string>();
@@ -786,6 +749,7 @@ router.get(
     }
 
     const payload: LossesResponse = {
+      utilizedQty,
       balance,
       open,
       totals: { skuCount: skuIds.size, qty, amount: round(amount), compensated: round(compensated) },
@@ -801,8 +765,9 @@ router.get(
           if (r.compensated > 0) {
             receivedAmount += r.compensated;
             receivedCount += 1;
-          } else if (r.status === 'open' || r.status === 'claimed') {
-            pendingAmount += r.amount;
+          }
+          if (r.status === 'open' || r.status === 'claimed') {
+            pendingAmount += Math.max(0, r.amount - r.compensated);
             pendingCount += 1;
           } else if (r.status === 'rejected') {
             rejectedAmount += r.amount;
@@ -835,26 +800,21 @@ router.get(
     const storeIds = await getStoreIds(company.id, range.storeId);
     const q = req.query as Record<string, string | undefined>;
 
-    // Da'voga faqat hali qoplanmagan yozuvlar kiritiladi (aniq status so'ralmasa)
-    const draftStatus =
-      q.status && q.status !== 'all' && (LOSS_STATUSES as string[]).includes(q.status) ? q.status : null;
-
-    // Sotuvchi qatorlarni belgilagan bo'lsa — faqat o'shalar (davr va holatdan qat'i nazar)
+    // Resolve filters on the server. The exact IDs shown in the preview
+    // are used by the package builder, including across pagination.
     const ids = (q.ids ?? '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 200);
+      .slice(0, 500);
 
     const [losses, catalog, storeTitles] = await Promise.all([
       storeIds.length
         ? prisma.lossRecord.findMany({
-            where: ids.length
-              ? { storeId: { in: storeIds }, id: { in: ids } }
-              : {
-                  ...lossWhere(storeIds, range.from, range.toExclusive, q),
-                  status: draftStatus ?? { in: ['open', 'claimed'] },
-                },
+            where: {
+              ...lossWhere(storeIds, range.from, range.toExclusive, q), ...eligibleLoss,
+              ...(ids.length ? { id: { in: ids } } : {}), status: 'open',
+            },
             orderBy: { happenedAt: 'asc' },
           })
         : Promise.resolve([]),
@@ -862,7 +822,11 @@ router.get(
       getStoreTitles(company.id),
     ]);
 
-    const rows = losses.map((l) => toLossRow(l, catalog));
+    const search = parseSkuQuery(range.search);
+    const rows = losses.filter(l => {
+      const sku = l.skuId && catalog.get(l.skuId);
+      return !search || (sku && skuInfoMatches(sku, search));
+    }).map(l => toLossRow(l, catalog));
     const totalQty = rows.reduce((s, r) => s + r.qty, 0);
     const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
     const stores = range.storeId
@@ -928,6 +892,7 @@ router.get(
 
     res.json({
       text,
+      ids: rows.map(l => l.id),
       count: rows.length,
       qty: totalQty,
       amount: round(totalAmount),
@@ -951,6 +916,11 @@ router.post(
     });
     if (!existing) throw AppError.notFound('Yo‘qotish yozuvi topilmadi');
 
+    if (['defect', 'utilized'].includes(existing.source)) throw AppError.badRequest('Brak da’voga kirmaydi');
+    if (existing.status !== 'open' && (await applications(company.id)).some(a =>
+      a.status !== 'draft' && a.items.some(i => i.id === existing.id))) {
+      throw AppError.badRequest('To‘lovni «Kompensatsiyalar» bo‘limidagi arizada yangilang.');
+    }
     const status = toLossStatus(existing.status);
     if (status === 'compensated') throw AppError.badRequest('Bu yo‘qotish allaqachon qoplangan');
     if (status === 'claimed') throw AppError.badRequest('Da’vo allaqachon yuborilgan');
@@ -958,7 +928,7 @@ router.post(
     const note = typeof req.body?.note === 'string' ? String(req.body.note).slice(0, 500) : undefined;
 
     const updated = await prisma.lossRecord.update({
-      where: { id: existing.id },
+      where: { id: existing.id, status: existing.status },
       data: { status: 'claimed', claimSentAt: new Date(), ...(note ? { note } : {}) },
     });
 
@@ -1004,13 +974,18 @@ router.patch(
     });
     if (!existing) throw AppError.notFound('Yo‘qotish yozuvi topilmadi');
 
+    if (['defect', 'utilized'].includes(existing.source)) throw AppError.badRequest('Brak da’voga kirmaydi');
+    if (existing.status !== 'open' && (await applications(company.id)).some(a =>
+      a.status !== 'draft' && a.items.some(i => i.id === existing.id))) {
+      throw AppError.badRequest('To‘lovni «Kompensatsiyalar» bo‘limidagi arizada yangilang.');
+    }
     const compensated = input.status === 'compensated' ? round(input.compensated ?? existing.amount) : 0;
     if (input.status === 'compensated' && compensated <= 0) {
       throw AppError.badRequest('Kompensatsiya summasini kiriting');
     }
 
     const updated = await prisma.lossRecord.update({
-      where: { id: existing.id },
+      where: { id: existing.id, status: existing.status },
       data: {
         status: input.status,
         compensated,
@@ -1037,6 +1012,7 @@ const CLAIM_REQUISITES_KEY = 'claim:requisites';
 const CLAIM_SEQ_KEY = 'claim:seq';
 
 const EMPTY_REQUISITES: ClaimRequisites = {
+  signature: '',
   fio: '',
   entity: '',
   tin: '',
@@ -1082,6 +1058,7 @@ const digitsField = (lengths: number[], message: string) =>
     .refine((s) => s === '' || (/^[0-9]+$/.test(s) && lengths.includes(s.length)), { message });
 
 const requisitesSchema = z.object({
+  signature: z.string().trim().max(100),
   fio: z.string().trim().max(150),
   entity: z.string().trim().max(200),
   tin: digitsField([9, 14], 'STIR — 9 ta, JShShIR — 14 ta raqam'),
@@ -1136,26 +1113,17 @@ async function claimRecords(storeIds: string[], ids: string[]) {
   if (storeIds.length === 0) return [];
   return prisma.lossRecord.findMany({
     where: ids.length
-      ? { storeId: { in: storeIds }, id: { in: ids }, status: { in: ['open', 'claimed'] } }
-      : { storeId: { in: storeIds }, status: 'open' },
+      ? { ...eligibleLoss, storeId: { in: storeIds }, id: { in: ids }, status: 'open' }
+      : { ...eligibleLoss, storeId: { in: storeIds }, status: 'open' },
     orderBy: { happenedAt: 'asc' },
     take: 500,
   });
 }
 
-/** Da'vodagi tovar nomi: mahsulot nomi, variant (rang, o'lcham) bo'lsa — vergul bilan */
-function claimProductName(info: SkuInfo | undefined, fallback: string): string {
-  if (!info) return fallback;
-  const product = info.productTitle.trim() || info.title.trim();
-  const variant = info.title.trim();
-  return variant && variant !== product && !product.includes(variant) ? `${product}, ${variant}` : product;
-}
-
 /**
  * POST /losses/claim-package — Uzum shablonidagi da'vo paketi (ZIP):
- * Претензия.docx, Доп-соглашение.docx va pozitsiyalar jadvali (xlsx).
- * Rekvizitlar avtomatik yoziladi. Summa — haqiqiy narx bo'yicha (6.8),
- * komissiyani Uzum o'zi ayiradi. Yozuvlar holati o'zgarmaydi — "yuborildi"
+ * Претензия.docx, Доп_соглашение.docx va Потери.xlsx.
+ * Rekvizitlar avtomatik yoziladi. Summa hisobot bilan bir xil. Yozuvlar holati o'zgarmaydi — "yuborildi"
  * belgisi alohida (POST /losses/claim-bulk).
  */
 router.post(
@@ -1164,7 +1132,11 @@ router.post(
   requireRole('owner', 'manager'),
   ah(async (req, res) => {
     const { company, user } = companyCtx(req);
-    const { ids } = claimIdsSchema.parse(req.body ?? {});
+    const { ids, date, expectedQty, expectedTotal } = claimIdsSchema.extend({
+      expectedQty: z.number().int().optional(), expectedTotal: z.number().int().optional(),
+      date: z.string().date().optional(),
+    }).parse(req.body ?? {});
+    const reportDate = date ?? toBusinessDate(new Date());
     const storeIds = await getStoreIds(company.id);
     const [records, catalog, requisites] = await Promise.all([
       claimRecords(storeIds, ids),
@@ -1173,22 +1145,32 @@ router.post(
     ]);
     if (records.length === 0) throw AppError.badRequest('Da’vo uchun ochiq yo‘qotish topilmadi');
 
-    const lines: ClaimLine[] = mergeClaimLines(
-      records.map((l) => {
-        const info = l.skuId ? catalog.get(l.skuId) : undefined;
-        const comp = parseEvidence(l.details)?.comp;
-        // Haqiqiy narx (6.8): yozuvdagi asos → kabinet narxi → yozuv summasidan
-        const unitPrice = comp?.price ?? (info?.price || (l.qty > 0 ? l.amount / l.qty : 0));
-        return {
-          name: claimProductName(info, l.note?.trim() || 'Товар'),
-          barcode: info?.barcode ?? '',
-          reason: toLossType(l.type) === 'damaged' ? ('damage' as const) : ('loss' as const),
-          unitPrice,
-          qty: l.qty,
-        };
-      }),
-    );
+    if (ids.length && records.length !== new Set(ids).size) {
+      throw AppError.badRequest('Tanlov o‘zgargan yoki da’voga kirmaydigan pozitsiya bor. Ro‘yxatni yangilang.');
+    }
+    const items: ClaimApplication['items'] = records.map((l) => {
+      const info = l.skuId ? catalog.get(l.skuId) : undefined;
+      // Same net amount as the displayed compensation. Commission is already deducted.
+      const unitPrice = l.qty > 0 ? Math.round(l.amount / l.qty) : 0;
+      if (unitPrice <= 0 || unitPrice * l.qty !== l.amount || !info?.barcode || !info.uzumSkuId) {
+        throw AppError.badRequest('Narx, SKU ID yoki shtrix-kod yetishmayapti. ' + (info?.sku ?? ''));
+      }
+      return {
+        id: l.id, storeId: l.storeId, storeTitle: info.storeTitle, scheme: l.scheme,
+        code: info.sku, paidQty: 0, sku: info.uzumSkuId,
+        name: info.productTitle.trim() || info.title.trim(),
+        barcode: info?.barcode ?? '',
+        reason: toLossType(l.type) === 'damaged' ? ('damage' as const) : ('loss' as const),
+        unitPrice,
+        qty: l.qty,
+      };
+    });
+    const lines: ClaimLine[] = mergeClaimLines(items);
 
+    if ((expectedQty != null && expectedQty !== lines.reduce((n, l) => n + l.qty, 0)) ||
+        (expectedTotal != null && expectedTotal !== lines.reduce((n, l) => n + lineTotal(l), 0))) {
+      throw AppError.badRequest('Yo‘qotishlar o‘zgardi. Ro‘yxatni yangilang.');
+    }
     // Paket raqami — kompaniya bo'yicha ketma-ket
     const number = await prisma.$transaction(async (tx) => {
       const cur = await tx.companySetting.findUnique({
@@ -1203,7 +1185,7 @@ router.post(
       return next;
     });
 
-    const zip = await buildClaimPackage({ number, date: toBusinessDate(new Date()), requisites, lines });
+    const zip = await buildClaimPackage({ number, date: reportDate, requisites, lines });
     const qty = lines.reduce((s, l) => s + l.qty, 0);
     const total = lines.reduce((s, l) => s + lineTotal(l), 0);
 
@@ -1212,7 +1194,12 @@ router.post(
      * aynan shularga qo'yiladi (paketdan keyin paydo bo'lgan yangi yo'qotishga
      * emas). Rekvizitlar jurnalga yozilmaydi — ular sozlamada.
      */
-    await prisma.auditLog.create({
+    const application: ClaimApplication = {
+      number, date: reportDate, items, ticket: '', status: 'draft', revision: 0,
+    };
+    await prisma.$transaction([prisma.companySetting.create({
+      data: { companyId: company.id, key: applicationKey(number), value: JSON.stringify(application) },
+    }), prisma.auditLog.create({
       data: {
         userId: user.id,
         action: 'losses.claim_package',
@@ -1220,10 +1207,10 @@ router.post(
         entityId: company.id,
         meta: JSON.stringify({ number, ids: records.map((r) => r.id), positions: lines.length, qty, total: Math.round(total) }),
       },
-    });
+    })]);
 
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="pretenziya-${number}.zip"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${packageName(reportDate, number)}"`);
     res.setHeader('X-Claim-Number', String(number));
     res.setHeader('X-Claim-Records', String(records.length));
     res.setHeader('X-Claim-Qty', String(qty));
@@ -1237,24 +1224,41 @@ const claimBulkSchema = claimIdsSchema.extend({
   number: z.coerce.number().int().positive().optional(),
 });
 
-/** Paketga kirgan yozuvlar (jurnaldan) */
-async function packageRecordIds(companyId: string, number: number): Promise<string[] | null> {
-  const logs = await prisma.auditLog.findMany({
-    where: { action: 'losses.claim_package', entity: 'company', entityId: companyId },
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-    select: { meta: true },
-  });
-  for (const l of logs) {
-    try {
-      const meta = JSON.parse(l.meta ?? '{}') as { number?: number; ids?: unknown };
-      if (meta.number === number && Array.isArray(meta.ids)) return meta.ids.filter((x): x is string => typeof x === 'string');
-    } catch {
-      // buzilgan yozuv — keyingisi
-    }
-  }
-  return null;
-}
+const historyGuards = [requireFeature('losses_report'), requireRole('owner', 'manager')];
+const appNumber = z.coerce.number().int().positive();
+
+router.get('/losses/applications', ...historyGuards, ah(async (req, res) => {
+  const { company } = companyCtx(req);
+  const { storeId, scheme } = req.query;
+  const list = await applications(company.id);
+  // Keep the packet intact, including any other stores on the same application.
+  res.json(list.filter(a => a.items.some(i => (!storeId || i.storeId === storeId) && (!scheme || i.scheme === scheme))));
+}));
+
+router.post('/losses/applications/:number/download', ...historyGuards, ah(async (req, res) => {
+  const { company } = companyCtx(req);
+  const { app } = await loadApplication(company.id, appNumber.parse(req.params.number));
+  const requisites = await loadRequisites(company.id);
+  const zip = await buildClaimPackage({ number: app.number, date: app.date, requisites, lines: mergeClaimLines(app.items) });
+  res.attachment(packageName(app.date, app.number)).send(zip);
+}));
+
+router.patch('/losses/applications/:number', ...historyGuards, ah(async (req, res) => {
+  const { company } = companyCtx(req);
+  const input = z.object({
+    revision: z.number().int().nonnegative(),
+    ticket: z.string().trim().max(100),
+    paid: z.array(z.object({ id: z.string().max(64), qty: z.number().int().nonnegative() })).max(500),
+    close: z.boolean().default(false),
+  }).parse(req.body);
+  res.json(await changeApplication(company.id, appNumber.parse(req.params.number), input));
+}));
+
+router.delete('/losses/applications/:number', ...historyGuards, ah(async (req, res) => {
+  const { company } = companyCtx(req);
+  await changeApplication(company.id, appNumber.parse(req.params.number), 'delete');
+  res.json({ ok: true });
+}));
 
 /**
  * POST /losses/claim-bulk — "da'vo yuborildi" deb belgilash (paket Uzum'ga
@@ -1269,20 +1273,19 @@ router.post(
   ah(async (req, res) => {
     const { company } = companyCtx(req);
     const input = claimBulkSchema.parse(req.body ?? {});
-    let ids = input.ids;
-    if (input.number !== undefined) {
-      const fromPackage = await packageRecordIds(company.id, input.number);
-      if (!fromPackage) throw AppError.notFound('Da’vo paketi topilmadi');
-      ids = fromPackage;
-    }
-    if (ids.length === 0) throw AppError.badRequest('Yozuvlar tanlanmagan');
+    const ids = input.ids;
     const storeIds = await getStoreIds(company.id);
-    const open = await prisma.lossRecord.findMany({
-      where: { storeId: { in: storeIds }, id: { in: ids }, status: 'open' },
-      select: { id: true, qty: true, amount: true },
-    });
+    const open = input.number !== undefined
+      ? (await changeApplication(company.id, input.number, 'send')).items.map(i => ({
+          id: i.id, qty: i.qty, amount: i.unitPrice * i.qty,
+        }))
+      : await prisma.lossRecord.findMany({
+          where: { storeId: { in: storeIds }, id: { in: ids }, status: 'open', ...eligibleLoss },
+          select: { id: true, qty: true, amount: true },
+        });
+    if (!open.length && !ids.length) throw AppError.badRequest('Yozuvlar tanlanmagan');
     if (open.length > 0) {
-      await prisma.lossRecord.updateMany({
+      if (!input.number) await prisma.lossRecord.updateMany({
         where: { id: { in: open.map((l) => l.id) }, status: 'open' },
         data: { status: 'claimed', claimSentAt: new Date() },
       });
@@ -1295,7 +1298,7 @@ router.post(
         link: '/losses',
       });
     }
-    res.json({ claimed: open.length, skipped: ids.length - open.length });
+    res.json({ claimed: open.length, skipped: input.number ? 0 : ids.length - open.length });
   }),
 );
 

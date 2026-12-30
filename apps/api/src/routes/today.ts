@@ -302,7 +302,7 @@ interface RuleCtx {
 async function lossEntities(c: RuleCtx): Promise<Entity[]> {
   // /losses dagi "da'vo yuborilmagan" jamlanmasi bilan bir xil shart (openLossSummary: status 'open')
   const rows = await prisma.lossRecord.findMany({
-    where: { storeId: { in: c.storeIds }, status: 'open' },
+    where: { storeId: { in: c.storeIds }, status: 'open', source: { not: 'defect' } },
     select: {
       id: true,
       qty: true,

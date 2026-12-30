@@ -13,6 +13,7 @@ export const LOSS_STATUS_TONE: Record<LossRow['status'], Tone> = {
   claimed: 'info',
   compensated: 'brand',
   rejected: 'danger',
+  utilized: 'muted', defective: 'warn',
 };
 
 export const LOSS_KIND_TONE: Record<NonNullable<LossRow['kind']>, Tone> = {
@@ -67,7 +68,7 @@ export function LossDetailModal({ row: active, onClose }: { row: LossRow | null;
       title={row?.title ?? row?.sku ?? '—'}
       description={row?.title ? row.sku : undefined}
       footer={
-        row && canEdit ? (
+        row && canEdit && row.kind !== 'defect' ? (
           <div className="space-y-3">
             {row.status === 'claimed' ? (
               <label className="block">
@@ -125,6 +126,10 @@ export function LossDetailModal({ row: active, onClose }: { row: LossRow | null;
             <Fact label={t('det.since')} value={f.date(row.happenedAt)} />
           </dl>
 
+          {row.kind === 'defect' && <div className="rounded-lg bg-surface-2 p-3 text-sm">
+            {row.note && <p className="mb-1 font-semibold">{row.note}</p>}
+            {t('excludedHint')}
+          </div>}
           {row.kind === 'balance' && e ? (
             <BalanceEvidence
               data={{

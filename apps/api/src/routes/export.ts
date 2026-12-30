@@ -23,6 +23,7 @@ import { Router } from 'express';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import type { Workbook, Worksheet } from 'exceljs';
+import { loadLosses } from '../services/disposals.js';
 import { unitReport } from '../services/unit-report.js';
 import { prisma } from '@savdoiq/db';
 import {
@@ -1436,21 +1437,8 @@ router.get(
     const range = resolveRange(req, plan);
     const storeIds = await getStoreIds(company.id, range.storeId);
 
-    // Sahifadagi kabi: hal bo'lmagan yozuvlar davrdan qat'i nazar kiradi
-    const where = {
-      storeId: { in: storeIds },
-      OR: [
-        { happenedAt: { gte: range.from, lt: range.toExclusive } },
-        { status: { in: ['open', 'claimed'] } },
-      ],
-    };
-
-    const [total, records, catalog] = await Promise.all([
-      prisma.lossRecord.count({ where }),
-      prisma.lossRecord.findMany({ where, orderBy: { happenedAt: 'desc' }, take: MAX_ROWS }),
-      getSkuCatalog(storeIds, true),
-    ]);
-
+    const { records, catalog } = await loadLosses(storeIds, range, req.query as Record<string, string | undefined>);
+    const total = records.length;
     const columns: ColumnDef[] = [
       { header: 'Sana', width: 12 },
       { header: 'SKU', width: 16 },
@@ -1461,22 +1449,28 @@ router.get(
       { header: 'Summa', width: 16, fmt: 'money', sum: true },
       { header: 'Kompensatsiya', width: 16, fmt: 'money', sum: true },
       { header: 'Qoplanmagan', width: 16, fmt: 'money', sum: true },
-      { header: 'Holat', width: 18 },
+      { header: 'Holat', width: 26 },
+      { header: 'Hujjat', width: 18 },
+      { header: 'SKU ID', width: 18 },
+      { header: 'Shtrix-kod', width: 20 },
+      { header: 'Bir dona', width: 16, fmt: 'money' },
     ];
 
-    const rows: Cell[][] = records.map((r) => {
+    const rows: Cell[][] = records.slice(0, MAX_ROWS).map((r) => {
       const info = r.skuId ? catalog.get(r.skuId) : undefined;
       return [
         toBusinessDate(r.happenedAt),
         dash(info?.sku ?? null),
         info ? info.title : '—',
-        LOSS_KIND_LABEL[r.source] ?? LOSS_TYPE_LABEL[r.type] ?? r.type,
+        r.status === 'utilized' ? 'Utilizatsiya' : LOSS_KIND_LABEL[r.source] ?? LOSS_TYPE_LABEL[r.type] ?? r.type,
         r.scheme,
         r.qty,
         round(r.amount),
         round(r.compensated),
         round(Math.max(0, r.amount - r.compensated)),
-        LOSS_STATUS_LABEL[r.status] ?? r.status,
+        r.status === 'utilized' ? 'Utilizatsiya qilingan' : r.status === 'defective' ? 'Brak · da’vosiz' : LOSS_STATUS_LABEL[r.status] ?? r.status,
+        r.status === 'utilized' ? r.note : null,
+        info?.uzumSkuId ?? null, info?.barcode ?? null, r.qty ? Math.round(r.amount / r.qty) : 0,
       ];
     });
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, CalendarRange, Coins, Download, FileText, Hash, Info, PackageX, ShieldCheck } from '@/components/icons';
 import type { LossRow, LossesResponse } from '@savdoiq/shared';
@@ -30,12 +30,21 @@ import {
 } from '@/components/ui';
 import { BalanceTab } from '@/components/losses/BalanceTab';
 import { ClaimDraftModal } from '@/components/losses/ClaimDraftModal';
+import { ClaimHistory } from '@/components/losses/ClaimHistory';
 import { CompensationsTab } from '@/components/losses/CompensationsTab';
 import { LOSS_KIND_TONE, LOSS_STATUS_TONE, LossDetailModal } from '@/components/losses/LossDetailModal';
 import '@/components/losses/texts';
 
 registerNamespace('losses', {
   uz: {
+    'status.utilized': 'Utilizatsiya qilingan',
+    'status.defective': 'Brak',
+    'excluded': 'Da’voga kirmaydi',
+    'search': 'Mahsulot, SKU yoki shtrix-kod',
+    'barcode': 'Shtrix-kod',
+    'unitPrice': 'Bir donaga',
+    'excludedHint': 'Utilizatsiya va brak kompensatsiya summasiga kirmaydi.',
+
     title: 'Yo‘qotilgan tovarlar',
     subtitle: 'Uzum omborida hisobda yo‘q tovar, brak va kompensatsiyalar',
     'tab.losses': 'Yo‘qotishlar hisoboti',
@@ -106,6 +115,14 @@ registerNamespace('losses', {
     'export.failed': 'Excel faylini yuklab bo‘lmadi',
   },
   ru: {
+    'status.utilized': 'Утилизировано',
+    'status.defective': 'Брак',
+    'excluded': 'Без компенсации',
+    'search': 'Товар, SKU или штрих-код',
+    'barcode': 'Штрих-код',
+    'unitPrice': 'За единицу',
+    'excludedHint': 'Утилизация и брак не включены в компенсацию.',
+
     title: 'Потерянные товары',
     subtitle: 'Товар, которого нет в учёте на складе Uzum, брак и компенсации',
     'tab.losses': 'Отчёт по потерям',
@@ -176,6 +193,14 @@ registerNamespace('losses', {
     'export.failed': 'Не удалось скачать файл Excel',
   },
   en: {
+    'status.utilized': 'Disposed',
+    'status.defective': 'Defective',
+    'excluded': 'Excluded',
+    'search': 'Product, SKU or barcode',
+    'barcode': 'Barcode',
+    'unitPrice': 'Per unit',
+    'excludedHint': 'Disposed and defective units are excluded from compensation.',
+
     title: 'Lost items',
     subtitle: 'Items unaccounted for at the Uzum warehouse, defects and compensations',
     'tab.losses': 'Losses report',
@@ -257,7 +282,8 @@ const TYPE_TONE: Record<LossRow['type'], Tone> = {
   not_delivered: 'info',
 };
 
-const STATUSES: StatusFilter[] = ['all', 'open', 'claimed', 'compensated', 'rejected'];
+const STATUSES: StatusFilter[] = ['all', 'open', 'claimed', 'compensated', 'rejected', 'utilized', 'defective'];
+const selectable = (r: LossRow) => r.status === 'open';
 
 export default function Losses() {
   const t = useT('losses');
@@ -269,6 +295,12 @@ export default function Losses() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    setSelected([]);
+    setClaimOpen(false);
+    setPage(1);
+  }, [q.storeId, q.from, q.to, tab, search]);
   const [claimOpen, setClaimOpen] = useState(false);
   const [detail, setDetail] = useState<LossRow | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -277,11 +309,13 @@ export default function Losses() {
     () => ({
       ...q,
       page,
-      pageSize: 25,
+      pageSize: tab === 'comp' ? 500 : 25,
+      search: tab === 'losses' ? search.trim() || undefined : undefined,
+      comp: tab === 'comp' ? '1' : undefined,
       scheme: scheme === 'all' ? undefined : scheme,
-      status: status === 'all' ? undefined : status,
+      status: tab !== 'losses' || status === 'all' ? undefined : status,
     }),
-    [q, page, scheme, status],
+    [q, page, scheme, status, tab, search],
   );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -293,16 +327,17 @@ export default function Losses() {
   const rows = useMemo(() => {
     const items = data?.rows.items ?? [];
     return items.filter(
-      (r) => (scheme === 'all' || r.scheme === scheme) && (status === 'all' || r.status === status),
+      (r) => (scheme === 'all' || r.scheme === scheme) && (tab !== 'losses' || status === 'all' || r.status === status),
     );
-  }, [data, scheme, status]);
+  }, [data, scheme, status, tab]);
 
   const totals = data?.totals ?? { skuCount: 0, qty: 0, amount: 0, compensated: 0 };
   const coverPct = totals.amount > 0 ? (totals.compensated / totals.amount) * 100 : 0;
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.includes(r.id));
-  const toggleAll = () =>
-    setSelected(allSelected ? [] : Array.from(new Set([...selected, ...rows.map((r) => r.id)])));
+  const candidates = rows.filter(selectable);
+  const allSelected = candidates.length > 0 && candidates.every(r => selected.includes(r.id));
+  const toggleAll = () => setSelected(cur => allSelected
+    ? cur.filter(id => !candidates.some(r => r.id === id)) : [...new Set([...cur, ...candidates.map(r => r.id)])]);
   const toggleOne = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
@@ -330,7 +365,7 @@ export default function Losses() {
         key: 'select',
         width: 44,
         header: <RowCheck checked={allSelected} onChange={toggleAll} />,
-        render: (r) => <RowCheck checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} />,
+        render: (r) => selectable(r) ? <RowCheck checked={selected.includes(r.id)} onChange={() => toggleOne(r.id)} /> : null,
       },
       {
         key: 'product',
@@ -338,7 +373,7 @@ export default function Losses() {
         render: (r) => (
           <ProductTitleCell
             title={r.title ?? r.sku ?? '—'}
-            subtitle={r.sku ?? undefined}
+            subtitle={[r.status === 'utilized' && r.note, r.sku, r.uzumSkuId && 'ID ' + r.uzumSkuId].filter(Boolean).join(' · ')}
             imageUrl={r.imageUrl}
             maxWidth={210}
             minWidth={140}
@@ -356,7 +391,9 @@ export default function Losses() {
         */
         render: (r) => (
           <div className="flex flex-col items-start gap-1">
-            {r.kind ? (
+            {r.status === 'utilized' ? (
+              <Badge tone="muted">{t('status.utilized')}</Badge>
+            ) : r.kind ? (
               <Badge tone={LOSS_KIND_TONE[r.kind]} className="whitespace-nowrap">
                 {t(`kind.${r.kind}`)}
               </Badge>
@@ -371,6 +408,19 @@ export default function Losses() {
           </div>
         ),
         sortValue: (r) => r.kind ?? r.type,
+      },
+      {
+        key: 'barcode',
+        header: t('barcode'),
+        render: r => <span className="tnum text-xs">{r.barcode || '—'}</span>,
+        hideOnMobile: true,
+      },
+      {
+        key: 'unitPrice',
+        header: t('unitPrice'),
+        align: 'right',
+        render: r => r.unitPrice ? <span className="tnum whitespace-nowrap">{f.money(r.unitPrice)}</span> : '—',
+        hideOnMobile: true,
       },
       {
         key: 'qty',
@@ -458,13 +508,19 @@ export default function Losses() {
               >
                 Excel
               </Button>
-              <Button icon={<FileText className="h-4 w-4" />} onClick={() => setClaimOpen(true)}>
+              {tab === 'losses' && <Button icon={<FileText className="h-4 w-4" />}
+                disabled={!selected.length && !candidates.length} onClick={() => setClaimOpen(true)}>
                 {selected.length ? t('btn.claimN', { n: selected.length }) : t('btn.claim')}
-              </Button>
+              </Button>}
             </>
           )
         }
       >
+        <Select className="h-10 py-0 sm:hidden" aria-label={t('title')} value={tab}
+          onChange={e => setTab(e.target.value as Tab)}>
+          {(['losses', 'balance', 'comp'] as const).map(k => <option key={k} value={k}>{t('tab.' + k)}</option>)}
+        </Select>
+        <div className="hidden sm:block">
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
@@ -474,6 +530,7 @@ export default function Losses() {
             { value: 'comp', label: t('tab.comp') },
           ]}
         />
+        </div>
       </PageHeader>
 
       <FilterBar>
@@ -502,6 +559,8 @@ export default function Losses() {
             ))}
           </Select>
         ) : null}
+        {tab === 'losses' && <input value={search} type="search" placeholder={t('search')} aria-label={t('search')}
+          onChange={e => setSearch(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm text-ink" />}
         {selected.length ? (
           <div className="flex items-center gap-2">
             <Badge tone="brand">{t('sel.count', { n: selected.length })}</Badge>
@@ -518,7 +577,7 @@ export default function Losses() {
 
       <PlanGate feature="losses_report">
         <div className="space-y-5">
-          {tab === 'balance' ? null : (
+          {tab !== 'losses' ? null : (
             <StatGrid>
               <StatCard
                 label={t('kpi.skus')}
@@ -562,9 +621,21 @@ export default function Losses() {
           ) : tab === 'balance' ? (
             <BalanceTab balance={data?.balance} loading={isLoading} />
           ) : tab === 'comp' ? (
-            <CompensationsTab rows={rows} loading={isLoading} claims={data?.claims} />
+            <>
+              <ClaimHistory storeId={q.storeId} scheme={query.scheme} />
+              <CompensationsTab rows={rows} loading={isLoading} claims={data?.claims} />
+            </>
           ) : (
             <>
+              {data && (data.utilizedQty ?? 0) > 0 ? (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+                  <Badge tone="warn">{t('status.utilized')} · {data.utilizedQty}</Badge>
+                  <span className="text-muted">{t('excludedHint')}</span>
+                  <button className="ml-auto font-medium text-brand-ink" onClick={() => resetPage(setStatus)(status === 'utilized' ? 'all' : 'utilized')}>
+                    {status === 'utilized' ? t('status.all') : t('status.utilized')}
+                  </button>
+                </div>
+              ) : null}
               {data && data.open.amount > 0 ? (
                 <ClaimMinimum amount={data.open.amount} min={data.balance.rules.minClaim} />
               ) : null}
@@ -601,7 +672,7 @@ export default function Losses() {
                     footer={
                       rows.length ? (
                         <>
-                          <td className="px-5 py-3 eyebrow-lg" colSpan={3}>
+                          <td className="px-5 py-3 eyebrow-lg" colSpan={5}>
                             {t('table.pageTotal')}
                           </td>
                           <td className="tnum px-5 py-3 text-right">{f.num(pageQty)}</td>

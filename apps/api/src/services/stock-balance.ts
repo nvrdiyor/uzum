@@ -552,7 +552,7 @@ export async function loadBalances(
     }),
     prisma.returnRecord.groupBy({
       by: ['skuId'],
-      where: { storeId: { in: storeIds }, skuId: only ? { in: only } : { not: null }, status: { in: ['pending', 'completed'] } },
+      where: { storeId: { in: storeIds }, skuId: only ? { in: only } : { not: null }, status: { in: ['pending', 'completed', 'utilized'] } },
       _sum: { qty: true },
     }),
     getLatestStocks(storeIds),
@@ -783,7 +783,7 @@ export async function syncLossRecords(storeId: string, now: Date = new Date()): 
       put({ source: 'counter', ref: b.skuId, skuId: b.skuId, qty: b.missing, unit: b.comp?.unit ?? 0, happenedAt: now, details: moneyOf(b, b.missing) });
     }
     if (b.defected > 0) {
-      put({ source: 'defect', ref: b.skuId, skuId: b.skuId, qty: b.defected, unit: b.comp?.unit ?? 0, happenedAt: now, details: moneyOf(b, b.defected) });
+      put({ source: 'defect', ref: b.skuId, skuId: b.skuId, qty: b.defected, unit: 0, happenedAt: now, details: {} });
     }
   }
   for (const s of shortages) {

@@ -64,6 +64,7 @@ export function createApp() {
         cb(new Error('CORS: ruxsat etilmagan manba'));
       },
       credentials: true,
+      exposedHeaders: ['Content-Disposition', 'X-Claim-Number', 'X-Claim-Records', 'X-Claim-Qty', 'X-Claim-Total'],
     }),
   );
   app.use(compression());

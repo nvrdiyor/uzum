@@ -2327,6 +2327,9 @@ export interface LossEvidence {
 
 export interface LossRow {
   id: string;
+  barcode?: string | null;
+  uzumSkuId?: string | null;
+  unitPrice?: number;
   sku: string | null;
   title: string | null;
   imageUrl: string | null;
@@ -2337,7 +2340,7 @@ export interface LossRow {
   qty: number;
   amount: number;
   compensated: number;
-  status: 'open' | 'claimed' | 'compensated' | 'rejected';
+  status: 'open' | 'claimed' | 'compensated' | 'rejected' | 'utilized' | 'defective';
   happenedAt: string;
   evidence: LossEvidence | null;
   note: string | null;
@@ -2425,6 +2428,7 @@ export interface StockBalanceSummary {
 }
 
 export interface LossesResponse {
+  utilizedQty?: number;
   /** Tovar balansi — butun davr bo'yicha, tanlangan davrga bog'liq emas */
   balance: StockBalanceSummary;
   /**
@@ -2454,7 +2458,30 @@ export interface LossesResponse {
  * Претензия + Дополнительное соглашение). Bir marta kiritiladi, kompaniyada
  * saqlanadi va har da'vo paketiga avtomatik yoziladi. Bo'sh maydon — hujjatda "______".
  */
+export interface ClaimApplication {
+  number: number;
+  date: string;
+  ticket: string;
+  status: 'draft' | 'open' | 'closed';
+  revision: number;
+  items: {
+    id: string;
+    storeId: string;
+    storeTitle: string;
+    scheme: string;
+    code: string;
+    sku: string;
+    barcode: string;
+    name: string;
+    reason: 'loss' | 'damage';
+    qty: number;
+    paidQty: number;
+    unitPrice: number;
+  }[];
+}
+
 export interface ClaimRequisites {
+  signature: string;
   /** F.I.Sh. — da'voni imzolovchi */
   fio: string;
   /** YaTT / MChJ nomi */

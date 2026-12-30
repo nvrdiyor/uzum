@@ -200,8 +200,8 @@ export interface UzumReturn {
   amount: number;
   reason?: string;
   returnedAt: string;
-  /** pending — yig'ilmoqda, completed — sotuvchiga topshirilgan, canceled — bekor qilingan */
-  status?: 'pending' | 'completed' | 'canceled';
+  /** pending — yig'ilmoqda, completed — sotuvchiga topshirilgan, utilized — utilizatsiya qilingan, canceled — bekor qilingan */
+  status?: 'pending' | 'completed' | 'canceled' | 'utilized';
   /** Uzum turi: DEFECTED (brak) | RETURN (oddiy) | FBS */
   kind?: string;
 }

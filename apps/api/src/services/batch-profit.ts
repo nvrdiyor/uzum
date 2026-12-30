@@ -680,7 +680,7 @@ export async function loadBatchProfit(companyId: string, now: Date = new Date())
    *    oladi (eski hujjat yangi da'vo sanasini olmasin), hisoblagich — birinchi ko'rilgan
    *    kunigacha bo'lganlarini, keyin qolganlarini; da'vo yetmasa — hujjat yoki o'sha kun;
    *  • sizga qaytarilgan — yaroqli tovar qaytarish hujjatlari, hujjat kuni;
-   *  • yo'qolgan (utilizatsiya ham shu yerga tushadi — Uzum API'da alohida ko'rinmaydi) —
+   *  • yo'qolgan (UTILIZED qaytarish hujjatlari yuqoridagi brak hisobida) —
    *    JONLI balansdan (topilgan yoki da'vosi rad etilgan dona "abadiy yo'qolgan" bo'lib
    *    qolmasin), har dona o'z dalili kuni bilan: buyurtmasiz kamayish yoki qaytmagan
    *    buyurtma. Qabuldan keyingi kun (settling) — oxirgi ishonchli yozuvdan oshmaydi;
@@ -700,9 +700,9 @@ export async function loadBatchProfit(companyId: string, now: Date = new Date())
       loadBalances(storeIds, now, { skuIds: fboSkuIds, compensation: false }),
       inParts((part) =>
         prisma.returnRecord.findMany({
-          where: { skuId: { in: part }, status: { in: ['pending', 'completed'] }, qty: { gt: 0 } },
+          where: { skuId: { in: part }, status: { in: ['pending', 'completed', 'utilized'] }, qty: { gt: 0 } },
           orderBy: [{ returnedAt: 'asc' }, { id: 'asc' }],
-          select: { skuId: true, qty: true, reason: true, returnedAt: true },
+          select: { skuId: true, qty: true, reason: true, returnedAt: true, status: true },
         }),
       ),
       // Faqat sanasi (brak/Uzum belgilagani birinchi ko'rilgan kun) va settling cheklovi uchun
@@ -766,7 +766,7 @@ export async function loadBatchProfit(companyId: string, now: Date = new Date())
       };
       const docs = returnDocs.filter((r) => r.skuId === id);
       for (const r of docs) {
-        if ((r.reason ?? '').toUpperCase() !== 'DEFECTED') continue;
+        if (r.status !== 'utilized' && (r.reason ?? '').toUpperCase() !== 'DEFECTED') continue;
         at(code, r.returnedAt, fromClaims(r.qty, r.returnedAt), 'defect');
       }
       const counter = Math.max(0, sku?.qtyDefected ?? 0);
@@ -777,7 +777,7 @@ export async function loadBatchProfit(companyId: string, now: Date = new Date())
       }
 
       // Sizga qaytarilgan yaroqli tovar
-      for (const r of docs) if ((r.reason ?? '').toUpperCase() !== 'DEFECTED') at(code, r.returnedAt, r.qty, 'toSeller');
+      for (const r of docs) if (r.status !== 'utilized' && (r.reason ?? '').toUpperCase() !== 'DEFECTED') at(code, r.returnedAt, r.qty, 'toSeller');
 
       // Yo'qolgan — jonli balansdan; qabuldan keyingi kun — oxirgi ishonchli yozuvdan oshmaydi
       if (bal && (bal.state === 'ok' || bal.state === 'settling')) {

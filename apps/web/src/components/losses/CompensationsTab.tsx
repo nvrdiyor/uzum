@@ -21,6 +21,7 @@ const STATUS_TONE = {
   claimed: 'info',
   compensated: 'brand',
   rejected: 'danger',
+  utilized: 'muted', defective: 'warn',
 } as const;
 
 /**
@@ -43,7 +44,8 @@ export function CompensationsTab({
 
   const received = useMemo(() => rows.filter((r) => r.compensated > 0), [rows]);
   const pending = useMemo(
-    () => rows.filter((r) => r.compensated <= 0 && (r.status === 'open' || r.status === 'claimed')),
+    () => rows.filter((r) => r.compensated < r.amount && (r.status === 'open' || r.status === 'claimed'))
+      .map(r => ({ ...r, amount: r.amount - r.compensated })),
     [rows],
   );
   const rejected = useMemo(() => rows.filter((r) => r.status === 'rejected'), [rows]);
@@ -148,21 +150,21 @@ export function CompensationsTab({
           tone="brand"
           label={t('comp.received')}
           value={f.money(receivedAmount)}
-          hint={t('comp.receivedHint', { n: received.length })}
+          hint={t('comp.receivedHint', { n: claims?.receivedCount ?? received.length })}
         />
         <StatCard
           icon={<Clock3 className="h-5 w-5" />}
           tone="warn"
           label={t('comp.pending')}
           value={f.money(pendingAmount)}
-          hint={t('comp.pendingHint', { n: pending.length })}
+          hint={t('comp.pendingHint', { n: claims?.pendingCount ?? pending.length })}
         />
         <StatCard
           icon={<Wallet className="h-5 w-5" />}
           tone="danger"
           label={t('comp.rejected')}
           value={f.money(rejectedAmount)}
-          hint={t('comp.rejectedHint', { n: rejected.length })}
+          hint={t('comp.rejectedHint', { n: claims?.rejectedCount ?? rejected.length })}
         />
       </StatGrid>
 

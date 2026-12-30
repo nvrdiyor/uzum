@@ -27,6 +27,7 @@ import {
   toUzumApiError,
   uzumErrorMessage,
 } from './http.js';
+import { returnState } from '../services/disposals.js';
 import { payoutFeeKind, returnCauseKind } from '@savdoiq/shared';
 import { fetchStorefrontReviews } from './storefront.js';
 import type {
@@ -986,12 +987,11 @@ export class LiveUzumClient implements UzumClient {
       const r = asRecord(raw);
       const docId = asString(r.id);
       const kind = asString(r.type).toUpperCase();
-      if (!docId || kind === 'FBS') continue;
+      if (!docId || kind === 'FBS' || (r.shopId != null && String(r.shopId) !== shopId)) continue;
 
-      const statusRaw = asString(r.status).toUpperCase();
-      const canceled = Boolean(r.canceledDate) || /CANCEL/.test(statusRaw);
-      const completed = !canceled && (Boolean(r.completedDate) || statusRaw === 'COMPLETED');
-      const status: UzumReturn['status'] = canceled ? 'canceled' : completed ? 'completed' : 'pending';
+      const status = returnState(r);
+      const canceled = status === 'canceled';
+      const completed = status === 'completed' || status === 'utilized';
       const returnedAt = asIso(r.completedDate ?? r.executionDate ?? r.dateCreated, fallbackIso);
 
       for (const itemRaw of asArray(r.returnItems)) {

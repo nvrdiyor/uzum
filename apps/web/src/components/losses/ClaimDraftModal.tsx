@@ -31,7 +31,7 @@ export function ClaimDraftModal({
   const idsKey = ids.join(',');
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['losses-claim-draft', idsKey, query],
-    queryFn: () => api.get<{ text: string }>('/warehouse/losses/claim-draft', { ...query, ids: idsKey || undefined }),
+    queryFn: () => api.get<{ text: string; ids: string[]; qty: number; amount: number }>('/warehouse/losses/claim-draft', { ...query, ids: idsKey || undefined }),
     enabled: open,
     staleTime: 0,
   });
@@ -88,7 +88,7 @@ export function ClaimDraftModal({
       }
     >
       {/* Uzum shablonidagi rasmiy hujjatlar (ZIP) — matn esa pastda, xat yoki chat uchun */}
-      <ClaimPackagePanel open={open} ids={ids} />
+      {open && data?.ids.length ? <ClaimPackagePanel key={data.ids.join()} open={open} ids={data.ids} qty={data.qty} amount={data.amount} /> : null}
       {isLoading ? (
         <div className="space-y-2.5">
           <Skeleton className="h-4 w-2/3" />
@@ -99,7 +99,7 @@ export function ClaimDraftModal({
         </div>
       ) : isError ? (
         <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-      ) : text ? (
+      ) : data?.ids.length && text ? (
         <>
           <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-line bg-surface-2 p-3">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
