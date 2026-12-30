@@ -1,6 +1,15 @@
-import { dayDiff, type BudgetCandidate } from '@savdoiq/shared';
+import { dayDiff, type BudgetCandidate, type PurchaseCandidate } from '@savdoiq/shared';
 
-export function allocateBudget(budget: number, candidates: BudgetCandidate[]) {
+// Already limited by the API to urgent, profitable purchases after current and incoming stock.
+export function replenishments(candidates: PurchaseCandidate[]) {
+  return candidates.filter(r => r.unitCost > 0 && r.maxQty > 0 && r.unitProfit > 0 && r.sold30 > 0)
+    .sort((a, b) => Number(b.critical) - Number(a.critical)
+      || (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity)
+      || b.sold30 - a.sold30 || b.unitProfit - a.unitProfit || a.skuId.localeCompare(b.skuId))
+    .map(r => ({ ...r, qty: r.maxQty, cost: r.maxQty * r.unitCost }));
+}
+
+export function allocateBudget<T extends BudgetCandidate>(budget: number, candidates: T[]) {
   const sorted = candidates.filter(r => r.unitCost > 0 && r.maxQty > 0 && r.unitProfit > 0)
     .sort((a, b) => Number(b.critical) - Number(a.critical)
       || b.unitProfit / b.unitCost - a.unitProfit / a.unitCost

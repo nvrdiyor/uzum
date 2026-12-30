@@ -29,7 +29,8 @@ import {
   parseISODate,
   round,
   toISODate,
-  type BudgetCandidate,
+  type PurchaseCandidate,
+  type PurchaseReport,
   businessDayStart,
   toBusinessDate,
   viewSeesMoney,
@@ -146,7 +147,7 @@ router.get('/budget', requireFeature('planner'), ah(async (req, res) => {
     aggregateSalesNet(company.id, storeIds, start, end, storeId),
     storageBySku(storeIds, start, end),
   ]);
-  const rows: BudgetCandidate[] = [];
+  const rows: PurchaseCandidate[] = [];
   let skipped = 0;
   for (const row of data.rows.values()) {
     if (!dueNow(row)) continue;
@@ -166,10 +167,12 @@ router.get('/budget', requireFeature('planner'), ah(async (req, res) => {
     }
     rows.push({
       skuId: row.skuId, sku: row.sku, title: row.title, unitCost, unitProfit,
+      productId: info.productId, storeTitle: info.storeTitle, sold30: agg.units,
+      stock: row.stock, incoming: row.inbound + row.pipeline, orderBy: row.orderBy,
       maxQty: row.recommendedQty, critical: row.status === 'critical', daysLeft: row.daysLeft,
     });
   }
-  res.json({ rows, skipped });
+  res.json({ rows, skipped, leadDays: data.leadDays, coverDays: data.coverDays } satisfies PurchaseReport);
 }));
 
 // ─────────────────────────── GET /preview — sinov tarifidagi namuna ───────────────────────────

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { viewAllowsPage } from '@savdoiq/shared';
-import { chatGreeting, explicitTopic, matchedProducts, needsPeriodChoice, productReference, questionBudget, questionPeriod, questionTopic } from './shop-questions';
+import { asksForLeaders, purchaseFollowUp, purchaseMoney, chatGreeting, explicitTopic, matchedProducts, needsPeriodChoice, productReference, questionBudget, questionPeriod, questionTopic } from './shop-questions';
 
 test('local assistant recognizes supported questions and rejects weak matches', () => {
   const cases = [
@@ -71,4 +71,22 @@ test('product questions prefer an exact SKU, handle duplicated IDs and keep ambi
   assert.deepEqual(matchedProducts('Kecha sichqonchasi qora', rows), [rows[0]]);
   assert.deepEqual(matchedProducts('SKU ZZ-404', rows), []);
   assert.ok(productReference('SKU ZZ-404'));
+});
+
+test('sales leaders, profitability and restock quantities are separate reports', () => {
+  const combined = 'qaysi tovarim yaxshi sotilyapti qaysi tovardan olay yana';
+  assert.equal(explicitTopic(combined), 'restock');
+  assert.equal(asksForLeaders(combined), true);
+  assert.equal(explicitTopic('maslahat ber qaysini qancha olay'), 'restock');
+  assert.equal(explicitTopic('Eng ko‘p sotilgan mahsulotlar'), 'popular');
+  assert.equal(explicitTopic('Eng foydali mahsulot'), 'best');
+  assert.equal(explicitTopic('Что докупить?'), 'restock');
+  assert.equal(explicitTopic('What should I restock?'), 'restock');
+  assert.equal(purchaseFollowUp('nechta?', 'popular'), 'restock');
+  assert.equal(purchaseFollowUp('5 mln', 'restock'), 'budget');
+  assert.equal(purchaseMoney('SKU M-123456 dan qancha olay?'), false);
+  assert.equal(questionBudget('SKU M-123456 uchun 2,5 mln'), 2500000);
+  assert.equal(explicitTopic('3 mln ga nimalarni zakaz qilay'), 'budget');
+  assert.equal(explicitTopic('Qaysi tovarim omborda oz qoldi?'), 'stock');
+  assert.equal(explicitTopic('Qo‘limda xarajatlardan keyin necha pul qoladi?'), 'profit');
 });

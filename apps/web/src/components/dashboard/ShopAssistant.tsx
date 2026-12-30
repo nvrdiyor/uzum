@@ -26,7 +26,7 @@ export default function ShopAssistant({ data }: { data: DashboardResponse }) {
           {history.map((entry, i) => <div key={i} className="space-y-2 break-words">
             <p className="text-right font-medium text-brand-ink">{entry.question}</p>
             <div className="rounded-xl bg-surface-2 p-3">
-              {pilot && <span className="text-xs font-medium text-brand-ink">{entry.model ? 'Qwen3 · ' : ''}{t.local}</span>}
+              {pilot && <span className="text-xs font-medium text-brand-ink">{t.local}</span>}
               <p className="tnum whitespace-pre-line leading-relaxed">{entry.answer}</p>
               {entry.link && <Link to={entry.link} onClick={() => openReport(entry)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-ink">{t.report}<ArrowRight className="h-3 w-3"/></Link>}
             </div>

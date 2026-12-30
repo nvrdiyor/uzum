@@ -16,7 +16,7 @@ registerNamespace('news', {
     'prev.toggle': 'Oldingi yangilanish · {date}',
 
     'g.advisor': 'Savdo yordamchisi',
-    'advisor.ai': 'SavdoIQ AI sinov rejimida. Erkin savolni serverdagi Qwen tahlil qiladi. Raqamlar hisobotlardan olinadi.',
+    'advisor.ai': 'SavdoIQ AI sinov rejimida. Yordamchi savolingizga mos hisobotni tanlaydi. Raqamlar hisobotlardan olinadi.',
     'advisor.context': 'Yon menyudagi SavdoIQ AI chatida “Bugun qancha sotdim?” deb so‘rang. Keyin “Kecha-chi?” deb yozing.',
     'advisor.batch': 'Yordamchidan qaysi partiyaga tikilgan pul hali qaytmaganini so‘rashingiz mumkin.',
     'g.accounts': 'Foyda va pul rejasi',
@@ -135,7 +135,7 @@ registerNamespace('news', {
     'prev.toggle': 'Предыдущее обновление · {date}',
 
     'g.advisor': 'Помощник по продажам',
-    'advisor.ai': 'SavdoIQ AI в тестовом режиме. Qwen на нашем сервере разбирает вопрос, цифры берутся из отчётов.',
+    'advisor.ai': 'SavdoIQ AI в тестовом режиме. Помощник подбирает отчёт по вопросу, цифры берутся из отчётов.',
     'advisor.context': 'В чате SavdoIQ AI в боковом меню спросите «Сколько заказов сегодня?», затем уточните «А вчера?».',
     'advisor.batch': 'Узнайте у помощника, какие партии ещё не окупились.',
     'g.accounts': 'Прибыль и план платежей',
@@ -254,7 +254,7 @@ registerNamespace('news', {
     'prev.toggle': 'Previous update · {date}',
 
     'g.advisor': 'Sales assistant',
-    'advisor.ai': 'SavdoIQ AI pilot. Qwen on our server interprets your question. Figures come from your reports.',
+    'advisor.ai': 'SavdoIQ AI pilot. The assistant selects the relevant report. Figures come from your reports.',
     'advisor.context': 'Open SavdoIQ AI in the sidebar. Ask “How many orders today?” then follow up with “And yesterday?”.',
     'advisor.batch': 'Ask which batches have yet to recover your investment.',
     'g.accounts': 'Profit and planning',

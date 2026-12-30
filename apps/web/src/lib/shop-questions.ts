@@ -1,13 +1,15 @@
 // Mahalliy tasniflash. Har bir savolga eng yaqin namunani so‘z bo‘laklaridan
-// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida noaniq savollar mahalliy Qwen modeliga ham beriladi.
+// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida noaniq savollar mahalliy modelga ham beriladi.
 const examples = {
+  restock: ['qaysi tovardan olay', 'maslahat ber qaysini qancha olay', 'nechta sotib olay', 'что докупить', 'how many to restock'],
+  popular: ['eng ko‘p sotilgan', 'qaysi tovar yaxshi sotilyapti', 'лучше всего продается', 'best sellers'],
   cash: ['pul oqimi', '30 kunlik pul oqimi', 'pul yetadimi', 'денежный поток', 'cash flow'],
   batch: ['partiya', 'partiyam ozini oqladimi', 'qaysi partiyam hali ozini oqlamadi', 'партия', 'окупилась ли партия', 'batch payback'],
   profit: ['foyda', 'qancha foyda qildim', 'sof foydam nega kamaydi', 'nega foyda tushdi', 'marja qancha', 'qancha daromad oldim', 'почему упала прибыль', 'маржа', 'чистая прибыль', 'net profit', 'profit margin', 'why did profit fall'],
   sales: ['sotuv', 'nechta sotildi', 'nechta buyurtma keldi', 'tushum qancha', 'продажи', 'сколько заказов', 'выручка', 'orders', 'revenue', 'sales'],
   ads: ['reklama', 'reklama qancha ketdi', 'reklama xarajati', 'reklama qaysi tovarda zarar', 'сколько потратили на рекламу', 'реклама', 'ad spend', 'advertising'],
   loss: ['zarar', 'qaysi mahsulot zarar keltiryapti', 'zararga sotilgan tovar', 'убыточные товары', 'убытки', 'losses', 'losing products'],
-  best: ['eng foydali mahsulot', 'qaysi tovar yaxshi sotilyapti', 'top tovarlar', 'лучшие товары', 'самый прибыльный товар', 'best sellers', 'top products'],
+  best: ['eng foydali mahsulot', 'top tovarlar', 'лучшие товары', 'самый прибыльный товар', 'top products'],
   stock: ['qoldiq', 'nima tugayapti', 'necha kunga yetadi', 'omborda qancha qoldi', 'какие товары заканчиваются', 'остатки', 'stock', 'running out'],
   budget: ['xarid', 'budjet', 'qaysi tovardan nechta olay', 'nima sotib olsam', 'pulim bor nima olsam bo‘ladi', 'что закупить', 'бюджет', 'budget', 'what should I buy'],
   daily: ['bugun', 'bugungi hisobot', 'bugun qancha foyda', 'bugun qancha sotildi', 'kunlik tahlil', 'вчера', 'сегодня', 'today', 'daily report', 'kecha', 'yesterday'],
@@ -31,6 +33,8 @@ function vector(text: string) {
 const samples = (Object.keys(examples) as Topic[]).flatMap(topic => examples[topic].map(text => ({ topic, v: vector(text) })));
 
 export function questionTopic(text: string): Topic | null {
+  const direct = explicitTopic(text);
+  if (direct) return direct;
   const q = vector(text);
   if (/\b(?:mln|million|ming|budjet|byudjet|budget)\b|млн|миллион|бюджет/i.test(text) ||
       (/\d/.test(text) && /\b(?:som|pulim|olay|xarid)\b/i.test(clean(text)))) return 'budget';
@@ -49,11 +53,29 @@ export function questionTopic(text: string): Topic | null {
 }
 
 export function questionBudget(text: string): number | null {
-  const m = /(\d[\d ]*(?:[.,]\d+)?)\s*(mln|million|млн|миллион|ming|тыс|k)?/i.exec(text);
+  text = text.replace(/\b(?:sku|id)\s+[\p{L}\p{N}_-]+/giu, '');
+  const amount = /(?:^|[^\d.,])(\d[\d ]*(?:[.,]\d+)?)\s*(mln|million|млн|миллион|ming|тыс|\bk\b)/i.exec(text);
+  const m = amount ?? /(\d[\d ]*(?:[.,]\d+)?)\s*(mln|million|млн|миллион|ming|тыс|k)?/i.exec(text);
   if (!m) return null;
   const unit = m[2] ?? '';
   const value = Number(m[1]!.replace(/ /g, '').replace(',', '.')) * (!unit ? 1 : /^(ming|тыс|k)$/i.test(unit) ? 1000 : 1e6);
   return value > 0 && value < 1e13 ? Math.floor(value) : null;
+}
+
+export function asksForLeaders(text: string) {
+  return /(?:yaxshi|zor|tez|kop|koproq|eng kop|eng yaxshi).{0,26}sotil|sotil.{0,22}(?:yaxshi|kop|tez)|qaysi.{0,22}sotilya|много прода|ходов.{0,6}товар|лучше.*прода|топ продаж|best sell|selling (?:well|most)|most (?:sold|popular)|top selling/.test(clean(text));
+}
+
+export function purchaseMoney(text: string) {
+  const s = clean(text);
+  return /\d/.test(s) && (/\b(?:mln|million|ming|som|uzs|pulim|млн)\b|миллион|млн|тыс|сум|[0-9](?:mln|ming|million|k)\b/.test(s)
+    || (!productReference(text) && /(?:^| )\d{5,}(?: |$)|\d{1,3}(?: \d{3}){2}/.test(s)));
+}
+
+export function purchaseFollowUp(text: string, previous: Topic | null | undefined) {
+  if (!previous || !['stock', 'best', 'popular', 'budget', 'restock'].includes(previous)) return null;
+  if (purchaseMoney(text)) return 'budget';
+  return /^(?:unda |yana |а |and )?(?:qaysini|qanchadan|qancha|nechta|qaysi birini|nechtadan|maslahat ber|сколько|how many)(?: chi)?$/.test(clean(text)) ? 'restock' : null;
 }
 
 // Only explicit keywords override the model. Amounts are always parsed from the original question.
@@ -62,13 +84,18 @@ export function explicitTopic(text: string): Topic | null {
   if (/pul oqimi|pul yetadimi|pul yetishmasligi|kassa uzilishi|денежн.*поток|кассов.*разрыв|cash ?flow|cash shortage/.test(s)) return 'cash';
   if (/partiya|partia|парти[яиюй]|batch/.test(s)) return 'batch';
   if (/reklam|targibot|реклам|продвижен|\bads?\b|advertis/.test(s)) return 'ads';
-  if (/budjet|byudjet|бюджет|budget|zakup|закуп|пополнить ассортимент|xarid qilsam|sotib olay/.test(s) ||
-      (/\d/.test(s) && /pulim|olay|sotib ol|xarid|tovar ol|что купить|потратить|what to buy/.test(s))) return 'budget';
+  if (/budjet|byudjet|бюджет|budget/.test(s) || /^\d[\d ]* (?:mln|million|ming|som|uzs|млн|тыс|сум)$/.test(s)) return 'budget';
+  if (/\b(?:olay|olaymi|ole|olishim|olamanmi|olsam|olish kerak|olganim|buy|restock|reorder|replenish)\b|olib kel|olib kir|zakup|zakaz qil|xarid qil|sotib ol|toldiray|qancha olish|nechtadan (?:ol|keltir)|закуп|докупить|пополнить|что купить|сколько купить|потратить/.test(s)
+      || (purchaseMoney(text) && /pulim|tovar ol|xarid|tovar/.test(s))) return purchaseMoney(text) ? 'budget' : 'restock';
+  if (asksForLeaders(text)) return 'popular';
+  if (/omborda (?:oz |kam )?qoldi|заканчива/.test(s)) return 'stock';
+  if (/xarajat.*(?:qoladi|qoldi)|pul ishlab top|earn after costs/.test(s)) return 'profit';
+  if (/(?:ушло|потратил).*объявлен/.test(s)) return 'ads';
   if (/zarar|minusga|убыт|убыточ|losing product|losses/.test(s)) return 'loss';
   if (/qoldi[qg]|tugay|tugab|necha kunga yetadi|zaxira|остат|закончат|stock|run out of goods/.test(s)) return 'stock';
-  if (/eng (kop )?foyda(li| bergan)|eng kop pul keltir|самые прибыльные|best sell|most profitable/.test(s)) return 'best';
+  if (/eng (kop )?foyda(li| bergan)|eng kop pul keltir|самые прибыльные|most profitable/.test(s)) return 'best';
   if (/foyda|marja|прибыл|марж|profit|margin/.test(s)) return 'profit';
-  if (/tushum|buyurtma|sotuv|sotildi|sotdim|продаж|заказ|выручк|оборот|revenue|orders|turnover|\bsales\b/.test(s)) return 'sales';
+  if (/tushum|buyurtma|sotuv|sotildi|sotdim|продаж|заказ|выручк|оборот|revenue|orders|turnover|how many units.*sell|\bsales\b/.test(s)) return 'sales';
   if (/bugungi hisobot|kunlik hisobot|сводка|daily report/.test(s)) return 'daily';
   return null;
 }

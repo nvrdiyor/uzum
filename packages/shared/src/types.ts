@@ -1646,6 +1646,22 @@ export interface BudgetCandidate {
   daysLeft: number | null;
 }
 
+export interface PurchaseCandidate extends BudgetCandidate {
+  productId: string;
+  storeTitle: string;
+  sold30: number;
+  stock: number;
+  incoming: number;
+  orderBy: string | null;
+}
+
+export interface PurchaseReport {
+  rows: PurchaseCandidate[];
+  skipped: number;
+  leadDays: number;
+  coverDays: number;
+}
+
 export interface DebtForecast {
   today: string;
   rows: { date: string; amount: number }[];

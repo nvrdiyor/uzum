@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import ExcelJS from 'exceljs';
-import { addDays, toBusinessDate, type DashboardResponse, type ProductProfitResponse, type PromosResponse, type UnitEconomicsResponse } from '@savdoiq/shared';
+import { addDays, toBusinessDate, type DashboardResponse, type ProductProfitResponse, type PurchaseReport, type PromosResponse, type UnitEconomicsResponse } from '@savdoiq/shared';
 
 test('Uzum ad costs agree across SKU, product, promotions and Excel', async (suite) => {
   const root = resolve(import.meta.dirname, '../../../..');
@@ -110,11 +110,16 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
   assert.equal(promo?.profitPromo, 13300);
   const forecast = await (await get('/debts/forecast')).json() as { rows: unknown[] };
   assert.deepEqual(forecast.rows, []);
-  const plan = await (await get('/planner/budget?storeId=' + storeId)).json() as {
-    rows: { skuId: string; unitProfit: number }[];
-  };
+  const plan = await (await get('/planner/budget?storeId=' + storeId)).json() as PurchaseReport;
   assert.deepEqual(plan.rows.map(r => [r.skuId, r.unitProfit]), [[item.id, 21000]]);
 
+  const suggestion = plan.rows[0]!;
+  assert.equal(suggestion.productId, item.productId);
+  assert.equal(suggestion.storeTitle, 'Main');
+  assert.equal(suggestion.stock, 0);
+  assert.equal(suggestion.incoming, 0);
+  assert.equal(suggestion.sold30, 2);
+  assert.ok(suggestion.maxQty > 0 && plan.coverDays > 0);
   // Shaxsiy qarzlar hatto kompaniyaning boshqa a’zosiga ham ko‘rinmasin.
   const lender = { companyId, lender: 'Example', startedOn: addDays(now, -3), trackedFrom: addDays(now, -3), dueOn: addDays(now, 2) };
   await prisma.debt.createMany({ data: [
