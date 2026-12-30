@@ -5,7 +5,7 @@ import type { DashboardResponse } from '@savdoiq/shared';
 import { StoreSwitcher } from '@/components/filters';
 import { useShopAssistant } from '@/components/dashboard/useShopAssistant';
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Bot, Boxes, Megaphone, Package,
+  ArrowRight, ArrowUpRight, BarChart3, Bot, Boxes, CalendarClock, Megaphone, Package,
   Plus, Send, Sparkles, Store, TrendingDown, TrendingUp, Wallet,
 } from '@/components/icons';
 import { ErrorState, PlanGate } from '@/components/ui';
@@ -136,9 +136,9 @@ function Chat({ data }: { data: DashboardResponse }) {
             <p className="mx-auto mt-1 max-w-md text-center text-xs leading-relaxed text-muted sm:mt-2 sm:text-sm">{ui.subtitle}</p>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-7 sm:gap-3">
               {examples.map(ex => {
-                const Icon = icons[t.examples.indexOf(ex)] ?? Boxes;
+                const Icon = ex === t.cash ? CalendarClock : icons[t.examples.indexOf(ex)] ?? Boxes;
                 return (
-                  <button key={ex} className="focusable group flex min-h-14 items-center gap-2 rounded-2xl border border-line bg-surface p-2.5 text-left text-xs font-medium transition-colors hover:border-brand/60 hover:bg-surface-2 sm:gap-3 sm:p-4 sm:text-sm" onClick={() => prompt(ex)}>
+                  <button key={ex} className="focusable group flex min-h-14 last:odd:col-span-2 items-center gap-2 rounded-2xl border border-line bg-surface p-2.5 text-left text-xs font-medium transition-colors hover:border-brand/60 hover:bg-surface-2 sm:gap-3 sm:p-4 sm:text-sm" onClick={() => prompt(ex)}>
                     <Icon className="h-4 w-4 shrink-0 text-brand-ink sm:h-5 sm:w-5" />
                     {ex}
                     <ArrowUpRight className="ml-auto hidden h-4 w-4 shrink-0 text-muted group-hover:text-brand-ink sm:block" />

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import ExcelJS from 'exceljs';
-import { addDays, toBusinessDate, type PromosResponse, type UnitEconomicsResponse } from '@savdoiq/shared';
+import { addDays, toBusinessDate, type DashboardResponse, type ProductProfitResponse, type PromosResponse, type UnitEconomicsResponse } from '@savdoiq/shared';
 
 test('Uzum ad costs agree across SKU, product, promotions and Excel', async (suite) => {
   const root = resolve(import.meta.dirname, '../../../..');
@@ -232,5 +232,49 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
     const unit = await (await get('/unit' + period)).json() as UnitEconomicsResponse;
     assert.equal(unit.totals.profit, perProduct.totals.netProfit);
     assert.equal(unit.rows.items.find(s => s.skuId === item.id)?.netProfit, detail.unit.netProfit);
+  });
+
+  await suite.test('Returned orders and payout duplicates do not reduce sales twice, missing costs are flagged', async () => {
+    // A separate day ensures no fees or sales from the storage test can affect these totals.
+    const when = addDays(now, -1);
+    const date = toBusinessDate(when);
+    const query = '?from=' + date + '&to=' + date;
+    await prisma.order.create({ data: { storeId, orderedAt: when, status: 'delivered', deliveredAt: when,
+      items: { create: { ...sale, orderedAt: when, skuId: item.id } } } });
+    await prisma.order.create({ data: { storeId, orderedAt: when, status: 'returned',
+      items: { create: { ...sale, orderedAt: when, skuId: item.id, status: 'returned', returnedAt: when, returnedQty: 2 } } } });
+    await prisma.sku.update({ where: { id: twin.id }, data: { purchasePrice: 0 } });
+    await prisma.order.create({ data: { storeId: second.id, orderedAt: when, status: 'delivered', deliveredAt: when,
+      items: { create: { ...sale, orderedAt: when, skuId: twin.id, purchasePrice: 0, netProfit: 156000 } } } });
+    await prisma.expense.createMany({ data: [
+      { storeId, category: 'payout_fee', source: 'uzum', amount: 5000, note: 'Erta yechib olish' },
+      { storeId, category: 'payout_fee', source: 'uzum-payout', amount: 5000, note: 'Erta yechib olish' },
+      { storeId, category: 'marketing', source: 'uzum', amount: 6000, note: 'tovar IDsi — 123456' },
+      { storeId: null, category: 'other', source: 'manual', amount: 3000, note: 'Ofis' },
+    ].map(fee => ({ ...fee, companyId, date: when })) });
+    const dashboard = await (await get('/analytics/dashboard' + query)).json() as DashboardResponse;
+    const products = await (await get('/products/profit' + query)).json() as ProductProfitResponse;
+    const mouse = products.rows.find(r => r.productId === item.productId)!;
+    assert.equal(mouse.returns, 2);
+    assert.equal(mouse.units, 2);
+    assert.equal(mouse.netProfit, 50000);
+    assert.equal(mouse.ads, 6000);
+    const missing = products.rows.find(r => r.productId === twin.productId)!;
+    assert.ok(missing.flags.includes('noCost'));
+    assert.equal(missing.ads, 0);
+    assert.equal(dashboard.revenue.value, 400000);
+    assert.equal(dashboard.expenses.marketing, 6000);
+    assert.equal(dashboard.expenses.payout_fee, 5000);
+    assert.equal(dashboard.expenses.periodOnly, 14000);
+    assert.equal(products.unallocated, 8000);
+    assert.equal(dashboard.netProfit.value, 198000);
+    assert.equal(products.totals.netProfit - products.unallocated, dashboard.netProfit.value);
+    const main = await (await get('/analytics/dashboard' + query + '&storeId=' + storeId)).json() as DashboardResponse;
+    assert.equal(main.netProfit.value, 45000);
+    const { buildDigestData } = await import('./digest.js');
+    const digest = await buildDigestData('weekly', company, 'vip', {
+      kind: 'weekly', day: date, period: { from: date, to: date }, periodKey: date,
+    });
+    assert.equal(digest.netProfit.value, dashboard.netProfit.value);
   });
 });

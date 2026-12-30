@@ -1,0 +1,32 @@
+export const cashLabels = {
+  uz: {
+    save: 'Rejani saqlash', saved: 'Reja saqlandi', failed: 'Saqlanmadi. Qayta urinib ko‘ring.',
+    conflict: 'Reja boshqa oynada o‘zgargan. Yangi nusxani olish uchun sahifani yangilang.',
+    duplicate: 'Shu sana va summadagi qarz yoki qo‘shimcha to‘lov bor. Ikki marta hisoblanmaganini tekshiring.',
+    title: 'Pul oqimi · 30 kun', opening: 'Hozir qo‘ldagi pul (so‘m)', add: 'Rejadagi xarajat', remove: 'Olib tashlash',
+    date: 'Sana', incoming: 'Uzumdan', debt: 'Qarzlar', extra: 'Reja', balance: 'Qoldiq', missing: 'Pul yetishmaydi',
+    hint: 'Bugundan boshlab kun oxiridagi qoldiq. Uzum jadvalidagi sof tushum va sizga ko‘rinadigan qarzlar olinadi. Kechikkan to‘lovlar bugunga yoziladi. Yangi sotuvlar hisobga olinmaydi. Faqat qo‘shimcha xarajatlar hisobingizda saqlanadi. Qo‘ldagi pulni har safar kiriting.',
+    noDebts: 'Qarzlar ulanmagan. Majburiy to‘lovlarni qo‘lda kiriting.', noDate: 'Jadvalsiz qarzlar kirmadi',
+    fx: 'Taxminiy valyuta kursi ishlatildi.', retry: 'Qarzlarni qayta yuklash', total: 'Davr oxirida', low: 'Eng kam qoldiq', empty: 'Rejada to‘lov yo‘q.',
+  },
+  ru: {
+    save: 'Сохранить план', saved: 'План сохранён', failed: 'Не удалось сохранить. Попробуйте снова.',
+    conflict: 'План изменён в другом окне. Обновите страницу, чтобы получить новую версию.',
+    duplicate: 'Уже есть платёж с такой датой и суммой. Проверьте, нет ли двойного учёта.',
+    title: 'Денежный поток · 30 дней', opening: 'Деньги на руках (сум)', add: 'Плановый расход', remove: 'Убрать',
+    date: 'Дата', incoming: 'От Uzum', debt: 'Долги', extra: 'План', balance: 'Остаток', missing: 'Нехватка денег',
+    hint: 'Остаток на конец дня с сегодняшнего дня. Учтены выплаты Uzum за вычетом комиссии и доступные долги. Просрочки отнесены на сегодня. Новые продажи не включены. Сохраняются только дополнительные расходы. Остаток вводится заново.',
+    noDebts: 'Долги не подключены. Введите платежи вручную.', noDate: 'Исключены долги без графика',
+    fx: 'Применён примерный курс.', retry: 'Обновить долги', total: 'В конце периода', low: 'Минимум', empty: 'Нет платежей.',
+  },
+  en: {
+    save: 'Save plan', saved: 'Plan saved', failed: 'Could not save. Try again.',
+    conflict: 'The plan changed in another tab. Refresh to load the current version.',
+    duplicate: 'Another payment has the same date and amount. Check for double counting.',
+    title: 'Cash flow · 30 days', opening: 'Available cash (UZS)', add: 'Planned expense', remove: 'Remove',
+    date: 'Date', incoming: 'From Uzum', debt: 'Debts', extra: 'Plan', balance: 'Balance', missing: 'Shortfall',
+    hint: 'End-of-day balances starting today. Includes scheduled net Uzum payouts and visible debts. Overdue payments count today. Excludes future sales. Only planned expenses are saved to your account. Enter the opening balance each time.',
+    noDebts: 'Debts unavailable. Enter obligations manually.', noDate: 'Excluded debts without a schedule',
+    fx: 'Estimated exchange rate used.', retry: 'Reload debts', total: 'Closing balance', low: 'Lowest balance', empty: 'No payments planned.',
+  },
+};

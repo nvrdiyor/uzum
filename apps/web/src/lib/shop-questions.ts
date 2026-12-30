@@ -1,6 +1,7 @@
 // Mahalliy tasniflash. Har bir savolga eng yaqin namunani so‘z bo‘laklaridan
 // topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida noaniq savollar mahalliy Qwen modeliga ham beriladi.
 const examples = {
+  cash: ['pul oqimi', '30 kunlik pul oqimi', 'pul yetadimi', 'денежный поток', 'cash flow'],
   batch: ['partiya', 'partiyam ozini oqladimi', 'qaysi partiyam hali ozini oqlamadi', 'партия', 'окупилась ли партия', 'batch payback'],
   profit: ['foyda', 'qancha foyda qildim', 'sof foydam nega kamaydi', 'nega foyda tushdi', 'marja qancha', 'qancha daromad oldim', 'почему упала прибыль', 'маржа', 'чистая прибыль', 'net profit', 'profit margin', 'why did profit fall'],
   sales: ['sotuv', 'nechta sotildi', 'nechta buyurtma keldi', 'tushum qancha', 'продажи', 'сколько заказов', 'выручка', 'orders', 'revenue', 'sales'],
@@ -58,6 +59,7 @@ export function questionBudget(text: string): number | null {
 // Only explicit keywords override the model. Amounts are always parsed from the original question.
 export function explicitTopic(text: string): Topic | null {
   const s = clean(text);
+  if (/pul oqimi|pul yetadimi|pul yetishmasligi|kassa uzilishi|денежн.*поток|кассов.*разрыв|cash ?flow|cash shortage/.test(s)) return 'cash';
   if (/partiya|partia|парти[яиюй]|batch/.test(s)) return 'batch';
   if (/budjet|byudjet|бюджет|budget|zakup|закуп|пополнить ассортимент|xarid qilsam|sotib olay/.test(s) ||
       (/\d/.test(s) && /pulim|olay|sotib ol|xarid|tovar ol|что купить|потратить|what to buy/.test(s))) return 'budget';

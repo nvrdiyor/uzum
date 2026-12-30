@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { addDays, parseISODate, toBusinessDate, toISODate, type DebtForecast, type PayoutCalendarResponse } from '@savdoiq/shared';
 import { pct, presetPeriod, type BatchListResponse, type BatchProfitListResponse, type BudgetCandidate, type DashboardResponse, type ProductProfitResponse } from '@savdoiq/shared';
 import { useCanFetch, useCanOpen } from '@/lib/view';
 import { api } from '@/lib/api';
 import { useFeature, useSession } from '@/store/session';
 import { usePeriodQuery, useUi } from '@/store/ui';
 import { useFormat, useLang } from '@/i18n';
-import { allocateBudget } from '@/lib/planning';
+import { cashLabels } from '@/components/finance/cashLabels';
+import { allocateBudget, cashForecast } from '@/lib/planning';
 import { clean, chatGreeting, explicitTopic, questionBudget, questionPeriod, questionTopic, type Topic } from '@/lib/shop-questions';
 
 const words = {
   uz: {
+    cash: '30 kunlik pul oqimi', allShops: 'Pul oqimi uchun yuqoridan “Barcha do‘konlar”ni tanlang.',
+    flow: 'Sof pul oqimi', reserve: 'Zarur boshlang‘ich mablag‘', forecast: 'Qo‘ldagi pul va yangi savdolar kiritilmagan.',
     warming: 'Qwen yuklanmoqda. Tayyor savollar ishlaydi.', fallback: 'Javob SavdoIQ qoidalari asosida tayyorlanadi.',
     ai: 'SavdoIQ AI · mahalliy', local: 'Hisobot', thinking: 'Savol tahlil qilinmoqda…',
     info: 'Erkin savolni serverimizdagi Qwen tahlil qiladi. Raqamlar SavdoIQ hisobotlaridan olinadi. Maxfiy kalit yoki mijoz ma’lumotlarini yozmang.',
@@ -29,6 +33,8 @@ const words = {
     help: 'Savolingizni aniqlashtiring. Masalan, “Shu oy foydam qancha?” deb yozing.', before: 'Oldingi davr foydasi', cost: 'Tannarxsiz mahsulotlar reytingga kirmadi.',
   },
   ru: {
+    cash: 'Денежный поток на 30 дней', allShops: 'Для прогноза выберите «Все магазины» вверху.',
+    flow: 'Чистый денежный поток', reserve: 'Минимальный начальный остаток', forecast: 'Без денег на руках и будущих продаж.',
     warming: 'Qwen загружается. Примеры вопросов уже доступны.', fallback: 'Ответы формируются по правилам SavdoIQ.',
     ai: 'SavdoIQ AI · локально', local: 'Отчёт', thinking: 'Анализируем вопрос…',
     info: 'Вопрос обрабатывает Qwen на нашем сервере. Цифры берутся из отчётов SavdoIQ. Не вводите ключи и данные клиентов.',
@@ -47,6 +53,8 @@ const words = {
     help: 'Вопрос не распознан. Выберите один из примеров.', before: 'Прибыль прошлого периода', cost: 'Товары без себестоимости исключены.',
   },
   en: {
+    cash: '30-day cash flow', allShops: 'Select “All stores” above to view cash flow.',
+    flow: 'Net cash flow', reserve: 'Minimum opening balance to prevent a shortfall', forecast: 'Excludes cash on hand and future sales.',
     warming: 'Qwen is loading. Suggested questions already work.', fallback: 'Using the built-in SavdoIQ rules.',
     ai: 'SavdoIQ AI · local', local: 'Report', thinking: 'Analyzing your question…',
     info: 'Qwen processes questions on our server. Figures come from SavdoIQ reports. Do not enter keys or customer details.',
@@ -78,6 +86,10 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
   const canOpen = useCanOpen();
   const canBudget = useCanFetch('/planner/budget');
   const canProducts = useCanFetch('/products/profit');
+  const canSeeCash = useCanFetch('/payout/planned');
+  const canReadDebts = useCanFetch('/debts/forecast');
+  const debtsAccess = useFeature('debts');
+  const withDebts = canReadDebts && debtsAccess === 'full';
   const planner = useFeature('planner');
   const products = useFeature('unit_economics');
   const pilot = useSession(s => s.me?.localAssistant ?? false);
@@ -104,11 +116,35 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
   const examples = t.examples.filter((_, i) =>
     (i !== 6 || (canBudget && planner === 'full')) && (![3, 4].includes(i) || (canProducts && products === 'full')));
   if (canBatches) examples.push(t.batch);
+  const canCash = canSeeCash && products === 'full';
+  if (canCash && !q.storeId) examples.push(t.cash);
 
   async function answer(question: string, topic: Topic | null) {
     if (chatGreeting(question)) return t.hello;
     const requested = questionPeriod(question) ?? (topic === 'daily' ? 'today' : null);
     const period = requested ? { ...q, ...presetPeriod(requested) } : q;
+    if (topic === 'cash') {
+      if (!canCash) return t.denied;
+      if (q.storeId) return t.allShops;
+      const c = cashLabels[lang];
+      const start = toBusinessDate(new Date());
+      const end = toISODate(addDays(parseISODate(start), 29));
+      const [calendar, saved, debts] = await Promise.all([
+        api.get<PayoutCalendarResponse>('/payout', q),
+        api.get<{ rows: { date: string; value: string }[] }>('/payout/planned'),
+        withDebts ? api.get<DebtForecast>('/debts/forecast') : undefined,
+      ]);
+      const result = cashForecast(start, 0, calendar.plan, debts?.rows ?? [],
+        saved.rows.map(e => ({ date: e.date, amount: Number(e.value) })));
+      const total = (k: 'incoming' | 'debts' | 'planned') => f.money(result.rows.reduce((sum, r) => sum + r[k], 0));
+      return [
+        f.date(start) + ' — ' + f.date(end), c.incoming + ' · ' + total('incoming'),
+        debts ? c.debt + ' · ' + total('debts') : c.noDebts, c.extra + ' · ' + total('planned'),
+        t.flow + ' · ' + f.money(result.balance), t.reserve + ' · ' + f.money(Math.abs(result.low)), t.forecast,
+        ...(debts?.withoutSchedule ? [c.noDate + ' · ' + debts.withoutSchedule] : []),
+        ...(debts?.approximateRate ? [c.fx] : []),
+      ].join('\n');
+    }
     if (topic === 'batch') {
       if (!canBatches) return t.denied;
       const [results, catalog] = await Promise.all([
@@ -212,11 +248,11 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
     if (account !== [current?.user.id, current?.company?.id].join(':')) { setPending(''); return; }
     const message = await answer(question, topic).catch(() => t.error);
     const range = questionPeriod(question) ?? (topic === 'daily' ? 'today' : null);
-    const target = [t.denied, t.error, t.help, t.hello, t.choose, t.budget].includes(message) ? undefined :
-      topic === 'batch' ? '/batch-profit' : topic === 'budget' ? '/planner' :
+    const target = [t.denied, t.error, t.help, t.hello, t.choose, t.budget, t.allShops].includes(message) ? undefined :
+      topic === 'cash' ? '/payout' : topic === 'batch' ? '/batch-profit' : topic === 'budget' ? '/planner' :
       topic === 'stock' ? '/stocks' : (!topic || ['best', 'ads', 'loss'].includes(topic)) && canProducts && products === 'full'
         ? '/product-profit' : '/dashboard';
-    const link = target && canOpen(target) ? target : undefined;
+    const link = target && canOpen(target) ? (topic === 'cash' ? '/payout#cash' : target) : undefined;
     const entry: Entry = { question, answer: message, topic, model, link, range };
     setHistory(h => [entry, ...h].slice(0, historyLimit));
     setPending('');

@@ -19,6 +19,8 @@ Yon menyudagi qidiruv yonidan sozlash belgisini bosing. Yulduzcha bandni sevimli
 
 Yon menyudan **SavdoIQ AI** (`/ai`) yoki boshqaruv panelidan **Savdo yordamchisi**ni oching. Chat faqat moliyaviy hisobotlarni ko‘ra oladigan va boshqaruv paneliga to‘liq kiradigan foydalanuvchilar uchun. Suhbat sahifa yopilganda yoki do‘kon, kompaniya, davr o‘zgarganda tozalanadi. Masalan, “Bugungi hisobot”, “Nega foyda kamaydi?”, “Reklama xarajati”, mahsulotning to‘liq nomi yoki “10 mln budjet” deb yozing. Aniq savollarga javob brauzerda tayyorlanadi. **SavdoIQ AI** sinovida murakkab savollarni serverning o‘zidagi Qwen3 tahlil qilib, mos hisobotni tanlaydi. Summalar faqat SavdoIQ hisobotidan olinadi. “Qaysi partiyam hali o‘zini oqlamadi?” deb ham so‘rash mumkin. U buyurtma bermaydi va Uzum narxini o‘zgartirmaydi.
 
+**30 kunlik pul oqimi** uchun «Barcha do‘konlar»ni tanlang. Yordamchi bugundan boshlab Uzum to‘lov jadvali, sizga ko‘rinadigan qarzlar va saqlangan rejadagi xarajatlarni oladi. Hozir qo‘lingizdagi pulni bilmaydi. Shu sabab qancha pul qolishini taxmin qilish o‘rniga sof pul oqimini va kun oxirida kamomad chiqmasligi uchun boshida qancha pul kerakligini ko‘rsatadi. «Hisobotni ochish» orqali qo‘lingizdagi pulni kiriting.
+
 ## Xarid va pul oqimi
 
 1. **Rejalashtiruvchi** sahifasida **Budjetga mos xarid**ni ochib, summani so‘mda kiriting. Qoldig‘i kritik mahsulotlar birinchi tanlanadi. Ularning ichida sarmoyaga nisbatan taxminiy foydasi yuqori bo‘lgan mahsulotlar oldinda turadi.

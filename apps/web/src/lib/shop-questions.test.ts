@@ -5,7 +5,7 @@ import { chatGreeting, explicitTopic, questionBudget, questionPeriod, questionTo
 
 test('local assistant recognizes supported questions and rejects weak matches', () => {
   const cases = [
-    ['salom', null], ['???', null], ['Nega foyda kamaydi?', 'profit'], ['Reklama xarajati', 'ads'],
+    ['Pul oqimi', 'cash'], ['salom', null], ['???', null], ['Nega foyda kamaydi?', 'profit'], ['Reklama xarajati', 'ads'],
     ['Qaysi mahsulot zarar keltiryapti?', 'loss'], ['Eng foydali mahsulot', 'best'],
     ['Bugungi hisobot', 'daily'], ['qoldiq', 'stock'], ['10 mln budjet', 'budget'],
     ['Бюджет 10 млн', 'budget'], ['Net profit', 'profit'], ['Mouse', null],
@@ -21,6 +21,9 @@ test('budgets handle decimals, thousands and grouped numbers', () => {
 });
 
 test('shop context distinguishes a budget from revenue and ad loss, and understands dates', () => {
+  assert.equal(explicitTopic('30 kunlik pul oqimi'), 'cash');
+  assert.equal(explicitTopic('Будет кассовый разрыв?'), 'cash');
+  assert.equal(explicitTopic('Cash flow forecast'), 'cash');
   assert.equal(explicitTopic('10 mln so‘mga nima olay?'), 'budget');
   assert.equal(explicitTopic('10 mln tushum bo‘ldimi?'), 'sales');
   assert.equal(explicitTopic('Reklamadan zarar qildimmi?'), 'ads');
