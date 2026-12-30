@@ -85,15 +85,17 @@ export function explicitTopic(text: string): Topic | null {
   if (/partiya|partia|парти[яиюй]|batch/.test(s)) return 'batch';
   if (/reklam|targibot|реклам|продвижен|\bads?\b|advertis/.test(s)) return 'ads';
   if (/budjet|byudjet|бюджет|budget/.test(s) || /^\d[\d ]* (?:mln|million|ming|som|uzs|млн|тыс|сум)$/.test(s)) return 'budget';
-  if (/\b(?:olay|olaymi|ole|olishim|olamanmi|olsam|olish kerak|olganim|buy|restock|reorder|replenish)\b|olib kel|olib kir|zakup|zakaz qil|xarid qil|sotib ol|toldiray|qancha olish|nechtadan (?:ol|keltir)|закуп|докупить|пополнить|что купить|сколько купить|потратить/.test(s)
+  // "Pul olib keldi" is a past result, "olib kelsam" asks what to purchase.
+  if (/\b(?:olay|olaymi|ole|olishim|olamanmi|olsam|olish kerak|olganim|buy|restock|reorder|replenish)\b|olib (?:kel|kir)(?!di|gan)|zakup|zakaz qil|xarid qil|sotib ol|toldiray|qancha olish|nechtadan (?:ol|keltir)|закуп|докупить|пополнить|что купить|сколько купить|потратить/.test(s)
       || (purchaseMoney(text) && /pulim|tovar ol|xarid|tovar/.test(s))) return purchaseMoney(text) ? 'budget' : 'restock';
+  if (/eng kop (?:pul|foyda|daromad)|(?:pul|foyda) olib kel(?:di|gan).*tovar|самые прибыльные|больше всего (?:денег|прибыли)|most profitable/.test(s)) return 'best';
   if (asksForLeaders(text)) return 'popular';
   if (/omborda (?:oz |kam )?qoldi|заканчива/.test(s)) return 'stock';
   if (/xarajat.*(?:qoladi|qoldi)|pul ishlab top|earn after costs/.test(s)) return 'profit';
   if (/(?:ушло|потратил).*объявлен/.test(s)) return 'ads';
   if (/zarar|minusga|убыт|убыточ|losing product|losses/.test(s)) return 'loss';
   if (/qoldi[qg]|tugay|tugab|necha kunga yetadi|zaxira|остат|закончат|stock|run out of goods/.test(s)) return 'stock';
-  if (/eng (kop )?foyda(li| bergan)|eng kop pul keltir|самые прибыльные|most profitable/.test(s)) return 'best';
+  if (/eng foyda(li| bergan)/.test(s)) return 'best';
   if (/foyda|marja|прибыл|марж|profit|margin/.test(s)) return 'profit';
   if (/tushum|buyurtma|sotuv|sotildi|sotdim|продаж|заказ|выручк|оборот|revenue|orders|turnover|how many units.*sell|\bsales\b/.test(s)) return 'sales';
   if (/bugungi hisobot|kunlik hisobot|сводка|daily report/.test(s)) return 'daily';

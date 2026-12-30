@@ -80,6 +80,9 @@ test('sales leaders, profitability and restock quantities are separate reports',
   assert.equal(explicitTopic('maslahat ber qaysini qancha olay'), 'restock');
   assert.equal(explicitTopic('Eng ko‘p sotilgan mahsulotlar'), 'popular');
   assert.equal(explicitTopic('Eng foydali mahsulot'), 'best');
+  assert.equal(explicitTopic('Qaysi tovar menga eng ko‘p pul olib keldi?'), 'best');
+  assert.equal(explicitTopic('Какой товар принёс больше всего денег?'), 'best');
+  assert.equal(explicitTopic('Qaysi tovardan olib kelsam yaxshi?'), 'restock');
   assert.equal(explicitTopic('Что докупить?'), 'restock');
   assert.equal(explicitTopic('What should I restock?'), 'restock');
   assert.equal(purchaseFollowUp('nechta?', 'popular'), 'restock');
