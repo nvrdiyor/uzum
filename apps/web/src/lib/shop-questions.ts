@@ -61,27 +61,70 @@ export function explicitTopic(text: string): Topic | null {
   const s = clean(text);
   if (/pul oqimi|pul yetadimi|pul yetishmasligi|kassa uzilishi|денежн.*поток|кассов.*разрыв|cash ?flow|cash shortage/.test(s)) return 'cash';
   if (/partiya|partia|парти[яиюй]|batch/.test(s)) return 'batch';
+  if (/reklam|targibot|реклам|продвижен|\bads?\b|advertis/.test(s)) return 'ads';
   if (/budjet|byudjet|бюджет|budget|zakup|закуп|пополнить ассортимент|xarid qilsam|sotib olay/.test(s) ||
       (/\d/.test(s) && /pulim|olay|sotib ol|xarid|tovar ol|что купить|потратить|what to buy/.test(s))) return 'budget';
-  if (/reklam|targibot|реклам|продвижен|ad spend|advertis/.test(s)) return 'ads';
   if (/zarar|minusga|убыт|убыточ|losing product|losses/.test(s)) return 'loss';
   if (/qoldi[qg]|tugay|tugab|necha kunga yetadi|zaxira|остат|закончат|stock|run out of goods/.test(s)) return 'stock';
   if (/eng (kop )?foyda(li| bergan)|eng kop pul keltir|самые прибыльные|best sell|most profitable/.test(s)) return 'best';
   if (/foyda|marja|прибыл|марж|profit|margin/.test(s)) return 'profit';
-  if (/tushum|buyurtma|necha dona sotil|qancha sotdim|продаж|заказ|выручк|revenue|orders/.test(s)) return 'sales';
+  if (/tushum|buyurtma|sotuv|sotildi|sotdim|продаж|заказ|выручк|оборот|revenue|orders|turnover|\bsales\b/.test(s)) return 'sales';
   if (/bugungi hisobot|kunlik hisobot|сводка|daily report/.test(s)) return 'daily';
   return null;
 }
 
+const periods = [
+  ['yesterday', /kecha|вчера|yesterday/],
+  ['today', /bugun|сегодня|today/],
+  ['lastWeek', /otgan hafta|прошлую неделю|last week/],
+  ['thisWeek', /shu hafta|эту неделю|this week/],
+  ['lastMonth', /otgan oy|прошлый месяц|last month/],
+  ['thisMonth', /shu oy|этот месяц|this month/],
+  ['last7', /\b7 (?:kun|дн|day)|за неделю/],
+  ['last30', /\b30 (?:kun|дн|day)/],
+] as const;
+
 export function questionPeriod(text: string) {
   const s = clean(text);
-  if (/kecha|вчера|yesterday/.test(s)) return 'yesterday';
-  if (/bugun|сегодня|today/.test(s)) return 'today';
-  if (/otgan hafta|прошлую неделю|last week/.test(s)) return 'lastWeek';
-  if (/shu hafta|эту неделю|this week/.test(s)) return 'thisWeek';
-  if (/otgan oy|прошлый месяц|last month/.test(s)) return 'lastMonth';
-  if (/shu oy|этот месяц|this month/.test(s)) return 'thisMonth';
-  if (/7 kun|7 дн|7 days|за неделю/.test(s)) return 'last7';
-  if (/30 kun|30 дн|30 days/.test(s)) return 'last30';
-  return null;
+  return periods.find(([, pattern]) => pattern.test(s))?.[0] ?? null;
+}
+
+// Ask the seller to choose a range instead of silently using another reporting period.
+export function needsPeriodChoice(text: string): boolean {
+  const s = clean(text).replace(/^may (i|we) /, '');
+  return periods.filter(([, pattern]) => pattern.test(s)).length > 1
+    || /\b(?!7 |30 )\d+ (?:kun|дн|days?)/.test(s)
+    || /avvalgi kun|oldingi kun|kechadan oldin|позавчера|day before yesterday|ertaga|tomorrow|завтра/.test(s)
+    || /\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2})\b/.test(text)
+    || /(?:^| )(?:yanvar|fevral|mart|aprel|may|iyun|iyul|avgust|sentabr|sentyabr|oktabr|oktyabr|noyabr|dekabr)(?:da|dan|gacha|dagi|ning)?(?: |$)/.test(s)
+    || /январ|феврал|март[ае]|апрел|ма[яе] |июн|июл|август|сентябр|октябр|ноябр|декабр/.test(s)
+    || /\b(?:january|february|march|april|june|july|august|september|october|november|december)\b/.test(s);
+}
+
+export function productReference(text: string) {
+  return /(?:^| )(?:sku|id|артикул)(?: |$)/.test(clean(text));
+}
+
+type ReportProduct = { title: string; uzumProductId?: string | null; variants: { sku: string }[] };
+
+// Only compare rows from the current authorized report. Do not select a fuzzy match silently.
+export function matchedProducts<T extends ReportProduct>(text: string, rows: T[]): T[] {
+  const s = clean(text);
+  const id = /(?:^| )id (\d+)(?: |$)/.exec(s)?.[1];
+  if (id) return rows.filter(row => row.uzumProductId === id);
+  const needle = ' ' + s + ' ';
+  const token = (raw: string) => {
+    const value = clean(raw);
+    return value.length >= 3 && needle.includes(' ' + value + ' ');
+  };
+  const sku = rows.filter(row => row.variants.some(v => token(v.sku)));
+  if (sku.length || productReference(s)) return sku;
+  const exact = rows.filter(row => token(row.title));
+  if (exact.length) return exact;
+  // Require at least two consecutive words from the title for a partial name.
+  return rows.filter(row => {
+    const words = clean(row.title).split(' ');
+    return words.some((word, i) => i > 0 && word.length >= 3 && words[i - 1]!.length >= 3
+      && needle.includes(' ' + words[i - 1] + ' ' + word + ' '));
+  });
 }

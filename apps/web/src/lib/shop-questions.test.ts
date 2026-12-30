@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { viewAllowsPage } from '@savdoiq/shared';
-import { chatGreeting, explicitTopic, questionBudget, questionPeriod, questionTopic } from './shop-questions';
+import { chatGreeting, explicitTopic, matchedProducts, needsPeriodChoice, productReference, questionBudget, questionPeriod, questionTopic } from './shop-questions';
 
 test('local assistant recognizes supported questions and rejects weak matches', () => {
   const cases = [
@@ -42,4 +42,33 @@ test('assistant page follows financial views and understands help in all three l
     assert.ok(chatGreeting(question));
   }
   assert.equal(chatGreeting('Salom, kecha qancha sotdim?'), false);
+});
+
+test('report keywords override local model mistakes and dates are not silently substituted', () => {
+  assert.equal(explicitTopic('How much was spent on ads?'), 'ads');
+  assert.equal(explicitTopic('Pul oqimi qanday bo‘ladi?'), 'cash');
+  assert.equal(explicitTopic('Что по обороту магазина?'), 'sales');
+  assert.equal(explicitTopic('Бюджет рекламы 2 млн'), 'ads');
+  assert.equal(explicitTopic('Bugun qancha sotuv bo‘ldi?'), 'sales');
+  assert.equal(explicitTopic('headsets'), null);
+  for (const q of ['17 kunlik savdo', 'Kecha va bugun', '25-dekabr foydasi', 'Продажи позавчера', 'Profit on 2026-12-25']) {
+    assert.ok(needsPeriodChoice(q), q);
+  }
+  for (const q of ['30 kunlik pul oqimi', 'Kecha-chi?', 'O‘tgan hafta', 'May I see sales?', '10 mln budjet']) {
+    assert.equal(needsPeriodChoice(q), false, q);
+  }
+  assert.equal(questionPeriod('17 kun'), null);
+});
+
+test('product questions prefer an exact SKU, handle duplicated IDs and keep ambiguous names unselected', () => {
+  const rows = [
+    { title: 'Simsiz o‘yin sichqonchasi qora', uzumProductId: '250', variants: [{ sku: 'MS-WL-001' }] },
+    { title: 'Simsiz o‘yin sichqonchasi oq', uzumProductId: '250', variants: [{ sku: 'MS-WL-002' }] },
+  ];
+  assert.equal(matchedProducts('O‘yin sichqonchasi foydasi', rows).length, 2);
+  assert.equal(matchedProducts('ID 250 savdosi', rows).length, 2);
+  assert.deepEqual(matchedProducts('SKU MS-WL-002 foydasi', rows), [rows[1]]);
+  assert.deepEqual(matchedProducts('Kecha sichqonchasi qora', rows), [rows[0]]);
+  assert.deepEqual(matchedProducts('SKU ZZ-404', rows), []);
+  assert.ok(productReference('SKU ZZ-404'));
 });

@@ -9,10 +9,12 @@ import { usePeriodQuery, useUi } from '@/store/ui';
 import { useFormat, useLang } from '@/i18n';
 import { cashLabels } from '@/components/finance/cashLabels';
 import { allocateBudget, cashForecast } from '@/lib/planning';
-import { clean, chatGreeting, explicitTopic, questionBudget, questionPeriod, questionTopic, type Topic } from '@/lib/shop-questions';
+import { clean, chatGreeting, explicitTopic, matchedProducts, needsPeriodChoice, productReference, questionBudget, questionPeriod, questionTopic, type Topic } from '@/lib/shop-questions';
 
 const words = {
   uz: {
+    pickDate: 'Davrni yuqoridagi kalendardan tanlang. Keyin savolni sanasiz yozing.',
+    pickProduct: 'Mahsulot bu davr hisobotida topilmadi. To‘liq SKU kodini yoki mahsulot ID raqamini tekshiring.',
     cash: '30 kunlik pul oqimi', allShops: 'Pul oqimi uchun yuqoridan “Barcha do‘konlar”ni tanlang.',
     flow: 'Sof pul oqimi', reserve: 'Zarur boshlang‘ich mablag‘', forecast: 'Qo‘ldagi pul va yangi savdolar kiritilmagan.',
     warming: 'Qwen yuklanmoqda. Tayyor savollar ishlaydi.', fallback: 'Javob SavdoIQ qoidalari asosida tayyorlanadi.',
@@ -33,6 +35,8 @@ const words = {
     help: 'Savolingizni aniqlashtiring. Masalan, “Shu oy foydam qancha?” deb yozing.', before: 'Oldingi davr foydasi', cost: 'Tannarxsiz mahsulotlar reytingga kirmadi.',
   },
   ru: {
+    pickDate: 'Выберите период в календаре вверху и повторите вопрос без даты.',
+    pickProduct: 'Товар не найден в отчёте за этот период. Проверьте полный SKU или ID товара.',
     cash: 'Денежный поток на 30 дней', allShops: 'Для прогноза выберите «Все магазины» вверху.',
     flow: 'Чистый денежный поток', reserve: 'Минимальный начальный остаток', forecast: 'Без денег на руках и будущих продаж.',
     warming: 'Qwen загружается. Примеры вопросов уже доступны.', fallback: 'Ответы формируются по правилам SavdoIQ.',
@@ -53,6 +57,8 @@ const words = {
     help: 'Вопрос не распознан. Выберите один из примеров.', before: 'Прибыль прошлого периода', cost: 'Товары без себестоимости исключены.',
   },
   en: {
+    pickDate: 'Select the period in the calendar above, then ask again without the date.',
+    pickProduct: 'Product missing from this report period. Check the full SKU or product ID.',
     cash: '30-day cash flow', allShops: 'Select “All stores” above to view cash flow.',
     flow: 'Net cash flow', reserve: 'Minimum opening balance to prevent a shortfall', forecast: 'Excludes cash on hand and future sales.',
     warming: 'Qwen is loading. Suggested questions already work.', fallback: 'Using the built-in SavdoIQ rules.',
@@ -74,7 +80,7 @@ const words = {
   },
 };
 
-type Entry = { question: string; answer: string; topic: Topic | null; model: boolean; link?: string; range: ReturnType<typeof questionPeriod> };
+type Entry = { productId?: string; question: string; answer: string; topic: Topic | null; model: boolean; link?: string; range: ReturnType<typeof questionPeriod> };
 
 export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
   const lang = useLang();
@@ -119,7 +125,7 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
   const canCash = canSeeCash && products === 'full';
   if (canCash && !q.storeId) examples.push(t.cash);
 
-  async function answer(question: string, topic: Topic | null) {
+  async function answer(question: string, topic: Topic | null, previousProduct?: string) {
     if (chatGreeting(question)) return t.hello;
     const requested = questionPeriod(question) ?? (topic === 'daily' ? 'today' : null);
     const period = requested ? { ...q, ...presetPeriod(requested) } : q;
@@ -190,6 +196,7 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
       if (d.netProfit.previous != null) summary.push(t.before + ' · ' + f.money(d.netProfit.previous));
       if (insight && lang === 'uz') summary.push(insight.body);
       const standard = t.examples.includes(question) || /^(foyda|marja|sotuv|tushum|profit|sales|прибыль|выручка)$/.test(clean(question));
+      if ((productReference(question) || previousProduct) && (products !== 'full' || !canProducts)) return t.denied;
       if (standard || topic === 'daily' || products !== 'full' || !canProducts) return summary.join('\n');
     }
     const ads = [scope, t.ads + ' · ' + f.money(d.expenses.marketing) +
@@ -198,18 +205,22 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
     const report = await client.fetchQuery({
       queryKey: ['assistant-products', account, period], queryFn: () => api.get<ProductProfitResponse>('/products/profit', period),
     });
-    const needle = clean(question);
-    const named = report.rows.filter(row => [row.title, ...row.variants.map(v => v.sku)]
-      .some(v => clean(v).length >= 3 && (' ' + needle + ' ').includes(' ' + clean(v) + ' ')));
+    const named = previousProduct
+      ? report.rows.filter(row => row.productId === previousProduct)
+      : matchedProducts(question, report.rows);
     if (named.length > 1) return t.choose;
+    if (!named.length && (previousProduct || productReference(question))) return t.pickProduct;
+    const productId = named[0]?.productId;
     if (!named.length && dashboardTopic) return summary.join('\n');
     if (!topic && !named.length) return t.help;
-    if (named.length && topic === 'sales') return [scope, t.sales, ...named.slice(0, 5).map(r =>
-      r.title + ' · ' + f.money(r.revenue) + ' · ' + r.units + ' ' + t.units)].join('\n');
+    if (named.length && topic === 'sales') {
+      const row = named[0]!;
+      return { productId, text: [scope, t.sales, row.title + ' · ' + f.money(row.revenue) + ' · ' + row.units + ' ' + t.units].join('\n') };
+    }
     const rows = (named.length ? named : report.rows).filter(r => topic === 'ads' ? r.ads > 0 :
       !r.flags.includes('noCost') && ((named.length && topic !== 'loss') || (topic === 'loss' ? r.netProfit < 0 : r.netProfit > 0)))
       .sort((a, b) => topic === 'ads' ? b.ads - a.ads : topic === 'loss' ? a.netProfit - b.netProfit : b.netProfit - a.netProfit);
-    const head = topic === 'ads' ? ads : [scope, named.length ? t.profit : topic === 'loss' ? t.loss : t.best];
+    const head = topic === 'ads' ? (named.length ? [scope, t.ads] : ads) : [scope, named.length ? t.profit : topic === 'loss' ? t.loss : t.best];
     const lines = rows.slice(0, 5).map(r => r.title + ' · ' + f.money(topic === 'ads' ? r.ads : r.netProfit) +
       (r.revenue ? ' · ' + f.pct(topic === 'ads' ? pct(r.ads, r.revenue) : r.margin, 2) : ''));
     if (topic === 'ads') lines.push(t.noAttribution);
@@ -221,7 +232,7 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
     }
     if (!rows.length && (topic !== 'ads' || named.length)) lines.push(t.empty);
     if (topic !== 'ads' && report.rows.some(r => r.flags.includes('noCost'))) lines.push(t.cost);
-    return [...head, ...lines].join('\n');
+    return { productId, text: [...head, ...lines].join('\n') };
   }
 
   async function ask(value: string) {
@@ -232,9 +243,10 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
     const previous = history[0]?.topic;
     const followUp = previous && questionPeriod(question) && clean(question).split(' ').length <= 3
       && !explicitTopic(question) && ['profit', 'daily', 'sales', 'loss', 'ads', 'best'].includes(previous);
-    const direct = (followUp ? previous : null) ?? explicitTopic(question);
+    const direct = (followUp ? previous : null) ?? explicitTopic(question) ?? (productReference(question) ? 'profit' : null);
+    const unclear = needsPeriodChoice(question);
     const guess = questionTopic(question);
-    const response = pilot && !direct && !t.examples.includes(question) && question.length > 2
+    const response = pilot && !unclear && !direct && !t.examples.includes(question) && question.length > 2
       && !chatGreeting(question)
       ? await api.post<{ topic: Topic | 'unknown' | null }>('/analytics/assistant', { question, previous: /^(yana|unda|boshqa|а |and |what about)/i.test(question) ? previous ?? undefined : undefined })
         .catch(() => null) : null;
@@ -246,14 +258,17 @@ export function useShopAssistant(data: DashboardResponse, historyLimit = 6) {
     // Do not start a report request for an old company after the model responds.
     const current = useSession.getState().me;
     if (account !== [current?.user.id, current?.company?.id].join(':')) { setPending(''); return; }
-    const message = await answer(question, topic).catch(() => t.error);
+    const reply = unclear ? t.pickDate :
+      await answer(question, topic, followUp ? history[0]?.productId : undefined).catch(() => t.error);
+    const message = typeof reply === 'string' ? reply : reply.text;
+    const productId = typeof reply === 'string' ? undefined : reply.productId;
     const range = questionPeriod(question) ?? (topic === 'daily' ? 'today' : null);
-    const target = [t.denied, t.error, t.help, t.hello, t.choose, t.budget, t.allShops].includes(message) ? undefined :
+    const target = [t.denied, t.error, t.help, t.hello, t.choose, t.budget, t.allShops, t.pickDate, t.pickProduct].includes(message) ? undefined :
       topic === 'cash' ? '/payout' : topic === 'batch' ? '/batch-profit' : topic === 'budget' ? '/planner' :
-      topic === 'stock' ? '/stocks' : (!topic || ['best', 'ads', 'loss'].includes(topic)) && canProducts && products === 'full'
+      topic === 'stock' ? '/stocks' : (productId || !topic || ['best', 'ads', 'loss'].includes(topic)) && canProducts && products === 'full'
         ? '/product-profit' : '/dashboard';
     const link = target && canOpen(target) ? (topic === 'cash' ? '/payout#cash' : target) : undefined;
-    const entry: Entry = { question, answer: message, topic, model, link, range };
+    const entry: Entry = { question, answer: message, productId, topic: productId ? topic ?? 'profit' : topic, model, link, range };
     setHistory(h => [entry, ...h].slice(0, historyLimit));
     setPending('');
   }
