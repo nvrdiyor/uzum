@@ -32,6 +32,20 @@ test('Follow-ups use natural language generation, handle split UTF-8 and ignore 
   assert.equal(mock.mock.callCount(), 1);
 });
 
+test('Projected stock advice cannot restate a made-up or guaranteed profit', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    message: { content: 'This gives an exact profit. Bu aniq foyda keltiradi. Avval talabni tekshiring.' }, done: true,
+  }));
+  const result: string[] = [];
+  const signal = new AbortController().signal;
+  const request = { ...input, projection: true };
+  assert.equal(await chatReply(request, text => result.push(text), signal), true);
+  assert.deepEqual(result, ['Avval talabni tekshiring.']);
+  mock.mock.mockImplementation(async () => Response.json({ message: { content: 'Sotilishi kafolatlangan.' }, done: true }));
+  assert.equal(await chatReply(request, text => result.push(text), signal), false);
+  assert.equal(result.length, 1);
+});
+
 test('Disconnected, broken and unsupported numeric replies never become a successful answer', async t => {
   assert.equal(chatRequest.safeParse({ ...input, companyId: 'other' }).success, false);
   assert.equal(chatRequest.safeParse({ ...input, history: Array(3).fill(input.history[0]) }).success, false);

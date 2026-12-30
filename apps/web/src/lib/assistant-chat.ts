@@ -26,7 +26,8 @@ export async function streamChat(language: keyof typeof chatCopy, current: Turn,
     answer: [h.context ?? h.answer, h.comment].filter(Boolean).join(' ').slice(0, 130),
   })).filter(h => h.answer);
   const res = await api.stream('/analytics/assistant/chat', {
-    language, question: current.question, facts: (current.context ?? current.answer).slice(0, 230), history,
+    language, question: current.question, projection: !!current.context,
+    facts: (current.context ?? current.answer).slice(0, 230), history,
   }, signal);
   if (!res.body) return false;
   const reader = res.body.getReader();

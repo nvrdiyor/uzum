@@ -120,6 +120,7 @@ export const chatRequest = z.object({
   language: z.enum(['uz', 'ru', 'en']),
   question: z.string().trim().min(1).max(200),
   facts: z.string().max(360),
+  projection: z.boolean().optional(),
   history: z.array(z.object({
     question: z.string().max(120),
     answer: z.string().max(200),
@@ -134,16 +135,24 @@ const instructions = {
   en: 'You are the SavdoIQ sales coach. Answer the last question in 1-2 short English sentences. Calculations are on screen. Use no numbers. Give practical advice and a reason. Ask if information is missing.',
 };
 
+// The report owns all numbers. Generated commentary must not turn a conditional
+// calculation into a promise, including after translation.
+function allowedSentence(text: string, projection = false) {
+  if (!/\p{L}/u.test(text) || /[\p{N}<>]|https?:|qwen|ollama|guarantee|risk.free|kafolat|albatta sotil|гаранти/iu.test(text)) return false;
+  return !projection || !/profit|earnings?|income|return on|margin|revenue|certainly|definitely|will sell|foyda|daromad|tushum|marja|aniq sotil|shubhasiz|прибыл|доход|выручк|точно продад/iu.test(text);
+}
+
 // Chat is read-only. No tools, URL overrides, database credentials or persistent sessions.
 export async function chatReply(input: ChatRequest, send: (sentence: string) => void, signal: AbortSignal) {
   if (running || building() || signal.aborted) return false;
   const { question, language, facts, history } = input;
   if (secret.test([question, facts, ...history.flatMap(h => [h.question, h.answer])].join('\n'))) return false;
   const translate = language === 'uz' && hasTranslator();
+  const task = input.projection ? '\nOnly explain how to avoid unsold inventory for this order. No profit claims.' : '';
   const messages = [
     { role: 'system', content: translate ? advisor : instructions[language] },
     ...history.flatMap(h => [{ role: 'user', content: h.question }, { role: 'assistant', content: h.answer }]),
-    { role: 'user', content: facts ? facts + '\n\n' + question : question },
+    { role: 'user', content: (facts ? facts + '\n\n' + question : question) + task },
   ];
   const controller = new AbortController();
   const timeout = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(150000)]);
@@ -168,10 +177,10 @@ export async function chatReply(input: ChatRequest, send: (sentence: string) => 
     // Only emit complete sentences. Numeric results belong to the verified report, never to generated prose.
     async function publish(value: string) {
       let text = value.replace(/\*\*/g, '').trim();
-      if (!text || /[\p{N}<>]|https?:|qwen|ollama/iu.test(text) || !/\p{L}/u.test(text)) return;
+      if (!allowedSentence(text, input.projection)) return;
       if (translate) {
         text = await translateUzbek(text, timeout);
-        if (!text || /[\p{N}<>]|https?:|qwen|ollama/iu.test(text)) return;
+        if (!allowedSentence(text, input.projection)) return;
       }
       if (sent >= 2 || timeout.aborted) return;
       send((sent ? ' ' : '') + text);
