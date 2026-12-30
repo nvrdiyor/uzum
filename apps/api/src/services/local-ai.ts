@@ -42,7 +42,7 @@ function building() {
 }
 
 function releaseOnBuild() {
-  activeUntil = Date.now() + 85000;
+  activeUntil = Date.now() + 78000;
   if (guard || process.env.NODE_ENV === 'test') return;
   guard = setInterval(() => {
     if (running) return;
@@ -61,8 +61,15 @@ function releaseOnBuild() {
   guard.unref();
 }
 
-export function warmModel() {
-  if (!running && Date.now() >= activeUntil) void modelReport({ question: 'Bugungi hisobot' }, true);
+let warming: Promise<boolean> | undefined;
+export function warmModel(): Promise<boolean> {
+  if (warming) return warming;
+  if (building()) return Promise.resolve(false);
+  if (Date.now() + 10000 < activeUntil) return Promise.resolve(true);
+  warming = modelReport({ question: 'Bugungi hisobot' }, true)
+    .then(value => value !== null)
+    .finally(() => { warming = undefined; });
+  return warming;
 }
 
 let running = false;
@@ -89,10 +96,12 @@ export async function modelReport({ question, previous }: Question, warm = false
     });
     if (!response.ok) return null;
     const body = await response.json() as { message?: { content?: string } };
-    releaseOnBuild();
     const raw = body.message?.content?.trim() ?? '';
     const value = allowed.has(raw) ? raw : JSON.parse(raw);
-    return topic.safeParse(value).data ?? null;
+    const parsed = topic.safeParse(value);
+    if (!parsed.success) return null;
+    releaseOnBuild();
+    return parsed.data;
   } catch {
     return null;
   } finally {

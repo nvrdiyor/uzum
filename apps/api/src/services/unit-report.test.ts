@@ -147,6 +147,21 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
     if (other.status === 200) assert.deepEqual((await other.json() as { rows: unknown[] }).rows, []);
     else assert.equal(other.status, 403);
   });
+  await suite.test('Planned cash expenses are private, validated and protected from stale writes', async () => {
+    const put = (version: number, rows: unknown[]) => fetch(base + '/payout/planned', {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, rows }),
+    });
+    const rows = [{ date: day, value: '320000' }];
+    assert.equal((await put(0, [{ date: toBusinessDate(addDays(now, 30)), value: '1' }])).status, 400);
+    assert.equal((await put(0, rows)).status, 200);
+    assert.equal((await put(0, [])).status, 409);
+    assert.deepEqual(await (await get('/payout/planned')).json(), { version: 1, rows });
+    assert.equal((await staffGet('/payout/planned')).status, 403);
+    assert.equal((await put(1, [])).status, 200);
+    assert.deepEqual(await (await get('/payout/planned')).json(), { version: 2, rows: [] });
+    assert.equal(((await (await get('/competitors/history')).json()) as { rows: unknown[] }).rows.length, 2);
+  });
   const products = await (await get('/products/profit' + period)).json() as { totals: { netProfit: number } };
   assert.equal(products.totals.netProfit, 98000);
   const book = new ExcelJS.Workbook();

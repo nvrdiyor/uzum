@@ -63,7 +63,7 @@ export function explicitTopic(text: string): Topic | null {
   if (/qoldi[qg]|tugay|tugab|necha kunga yetadi|zaxira|остат|закончат|stock|run out of goods/.test(s)) return 'stock';
   if (/eng (kop )?foyda(li| bergan)|eng kop pul keltir|самые прибыльные|best sell|most profitable/.test(s)) return 'best';
   if (/foyda|marja|прибыл|марж|profit|margin/.test(s)) return 'profit';
-  if (/tushum|buyurtma|necha dona sotil|продаж|заказ|выручк|revenue|orders/.test(s)) return 'sales';
+  if (/tushum|buyurtma|necha dona sotil|qancha sotdim|продаж|заказ|выручк|revenue|orders/.test(s)) return 'sales';
   if (/bugungi hisobot|kunlik hisobot|сводка|daily report/.test(s)) return 'daily';
   return null;
 }

@@ -13,6 +13,7 @@ import { ArrowRight, Bot, Send } from '@/components/icons';
 
 const words = {
   uz: {
+    warming: 'Qwen yuklanmoqda. Tayyor savollar ishlaydi.', fallback: 'Javob SavdoIQ qoidalari asosida tayyorlanadi.',
     ai: 'SavdoIQ AI · mahalliy', local: 'Hisobot', thinking: 'Savol tahlil qilinmoqda…',
     info: 'Erkin savolni serverimizdagi Qwen tahlil qiladi. Raqamlar SavdoIQ hisobotlaridan olinadi. Maxfiy kalit yoki mijoz ma’lumotlarini yozmang.',
     batch: 'Qaysi partiyam hali o‘zini oqlamadi?', outstanding: 'Sarmoya qoplanishiga qolgan summa · barcha do‘konlar', paid: 'Barcha bog‘langan partiyalarda sarmoya qoplangan.',
@@ -29,6 +30,7 @@ const words = {
     help: 'Savolni tushunmadim. Yuqoridagi savollardan birini tanlang.', before: 'Oldingi davr foydasi', cost: 'Tannarxsiz mahsulotlar reytingga kirmadi.',
   },
   ru: {
+    warming: 'Qwen загружается. Примеры вопросов уже доступны.', fallback: 'Ответы формируются по правилам SavdoIQ.',
     ai: 'SavdoIQ AI · локально', local: 'Отчёт', thinking: 'Анализируем вопрос…',
     info: 'Вопрос обрабатывает Qwen на нашем сервере. Цифры берутся из отчётов SavdoIQ. Не вводите ключи и данные клиентов.',
     batch: 'Какие партии ещё не окупились?', outstanding: 'Осталось до окупаемости · все магазины', paid: 'Все привязанные партии окупились.',
@@ -45,6 +47,7 @@ const words = {
     help: 'Вопрос не распознан. Выберите один из примеров.', before: 'Прибыль прошлого периода', cost: 'Товары без себестоимости исключены.',
   },
   en: {
+    warming: 'Qwen is loading. Suggested questions already work.', fallback: 'Using the built-in SavdoIQ rules.',
     ai: 'SavdoIQ AI · local', local: 'Report', thinking: 'Analyzing your question…',
     info: 'Qwen processes questions on our server. Figures come from SavdoIQ reports. Do not enter keys or customer details.',
     batch: 'Which batches have not paid back yet?', outstanding: 'Remaining to pay back · all stores', paid: 'All linked batches have paid back.',
@@ -79,9 +82,20 @@ export default function ShopAssistant({ data }: { data: DashboardResponse }) {
   const batches = useFeature('cost_price');
   const canBatches = useCanFetch('/batches/profit') && batches === 'full';
   const [history, setHistory] = useState<Entry[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'fallback' | 'idle'>('loading');
   useEffect(() => {
-    if (pilot) void api.post('/analytics/assistant', { warm: true }).catch(() => {});
-  }, [pilot, account]);
+    if (!pilot || state !== 'loading') return;
+    let active = true;
+    void api.post<{ ready: boolean }>('/analytics/assistant', { warm: true })
+      .then(result => { if (active) setState(result?.ready ? 'ready' : 'fallback'); })
+      .catch(() => { if (active) setState('fallback'); });
+    return () => { active = false; };
+  }, [pilot, account, state]);
+  useEffect(() => {
+    if (!pilot || state === 'loading' || state === 'idle') return;
+    const timer = window.setTimeout(() => setState('idle'), state === 'ready' ? 65000 : 15000);
+    return () => window.clearTimeout(timer);
+  }, [state, pilot]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -183,6 +197,8 @@ export default function ShopAssistant({ data }: { data: DashboardResponse }) {
       ? await api.post<{ topic: Topic | 'unknown' | null }>('/analytics/assistant', { question, previous: /^(yana|unda|boshqa|а |and |what about)/i.test(question) ? previous ?? undefined : undefined })
         .catch(() => null) : null;
     const result = response?.topic;
+    if (result) setState('ready');
+    else if (response?.topic === null && state === 'ready') setState('fallback');
     const model = !!result && result !== 'unknown';
     const topic = direct ?? (result && result !== 'unknown' ? result : guess);
     // Do not start a report request for an old company after the model responds.
@@ -200,12 +216,15 @@ export default function ShopAssistant({ data }: { data: DashboardResponse }) {
       <div className="space-y-3 px-4 pb-4 text-sm text-ink">
         {pilot && <div className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-ink">
           <Bot className="h-4 w-4" />{t.ai}</div>}
+        {pilot && state !== 'ready' && state !== 'idle' && <p role="status" className="text-xs text-muted">
+          {state === 'loading' ? t.warming : t.fallback}
+        </p>}
         <p className="text-xs leading-relaxed text-muted">{pilot ? t.info : t.hint}</p>
         <div className="flex flex-wrap gap-1.5">{[...t.examples, ...(canBatches ? [t.batch] : [])].map(ex =>
           <button key={ex} className="rounded-full border border-line px-3 py-1.5 text-xs hover:bg-surface-2" disabled={busy} onClick={() => void ask(ex)}>{ex}</button>)}</div>
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void ask(input); }}>
           <input className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-base" value={input}
-            maxLength={200} onChange={e => setInput(e.target.value)} aria-label={t.ask} placeholder={t.ask} />
+            maxLength={200} onFocus={() => { if (pilot && state === 'idle') setState('loading'); }} onChange={e => setInput(e.target.value)} aria-label={t.ask} placeholder={t.ask} />
           <button className="btn-primary rounded-lg px-3" disabled={busy || !input.trim()} aria-label={t.send}><Send className="h-4 w-4" /></button>
         </form>
         <div aria-live="polite" className="max-h-96 space-y-3 overflow-y-auto">

@@ -11,7 +11,7 @@
  * (o'sha holatda "bir marta" NewsHost'dagi shu yuklanish xotirasi bilan).
  */
 
-export const NEWS_RELEASE_ID = '2026-12-29';
+export const NEWS_RELEASE_ID = '2026-12-30';
 
 const KEY_PREFIX = 'sq-news-seen:';
 

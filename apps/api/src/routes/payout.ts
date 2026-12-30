@@ -19,6 +19,7 @@
  * saqlanadi — Uzum shartni o'zgartirsa kodga tegmasdan moslanadi.
  */
 import { Router } from 'express';
+import { memberCash, saveMemberCash } from '../services/member-analysis.js';
 import { prisma } from '@savdoiq/db';
 import {
   addDays,
@@ -54,6 +55,13 @@ import {
 
 const router = Router();
 router.use(requireAuth, requireCompany);
+
+router.get('/planned', requireFeature('unit_economics'), ah(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await memberCash(companyCtx(req).membership!.id));
+}));
+router.put('/planned', requireFeature('unit_economics'), ah(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await saveMemberCash(companyCtx(req).membership!.id, req.body));
+}));
 
 /**
  * Tezkor yechib olish mezonlari (Uzum shartlaridan).

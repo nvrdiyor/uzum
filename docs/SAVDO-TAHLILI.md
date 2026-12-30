@@ -17,14 +17,14 @@ Yon menyudagi qidiruv yonidan sozlash belgisini bosing. Yulduzcha bandni sevimli
 
 ## Savdo yordamchisi
 
-Boshqaruv panelida **Savdo yordamchisi**ni oching. Masalan, “Bugungi hisobot”, “Nega foyda kamaydi?”, “Reklama xarajati”, mahsulotning to‘liq nomi yoki “10 mln budjet” deb yozing. Yordamchi savolni brauzerda namunalarga solishtirib, javobni mavjud hisobotlardan tuzadi. U buyurtma bermaydi va Uzum narxini o‘zgartirmaydi.
+Boshqaruv panelida **Savdo yordamchisi**ni oching. Masalan, “Bugungi hisobot”, “Nega foyda kamaydi?”, “Reklama xarajati”, mahsulotning to‘liq nomi yoki “10 mln budjet” deb yozing. Aniq savollarga javob brauzerda tayyorlanadi. **SavdoIQ AI** sinovida murakkab savollarni serverning o‘zidagi Qwen3 tahlil qilib, mos hisobotni tanlaydi. Summalar faqat SavdoIQ hisobotidan olinadi. “Qaysi partiyam hali o‘zini oqlamadi?” deb ham so‘rash mumkin. U buyurtma bermaydi va Uzum narxini o‘zgartirmaydi.
 
 ## Xarid va pul oqimi
 
 1. **Rejalashtiruvchi** sahifasida **Budjetga mos xarid**ni ochib, summani so‘mda kiriting. Qoldig‘i kritik mahsulotlar birinchi tanlanadi. Ularning ichida sarmoyaga nisbatan taxminiy foydasi yuqori bo‘lgan mahsulotlar oldinda turadi.
 2. Tavsiya joriy tannarx, so‘nggi 30 kunlik foyda va rejalashtiruvchi hisoblagan ehtiyojga asoslanadi. Bu miqdorlar barcha dona sotilishini faraz qiladi.
 3. Barcha do‘konlarni tanlab, **Pul kalendari → Pul oqimi · 30 kun**ni oching. Hozir qo‘ldagi mablag‘ni kiriting. Hali Uzumdan kelmagan summani unga qo‘shmang.
-4. Zarur bo‘lsa, **Rejadagi xarajat** bilan kargo yoki yangi partiya uchun sana va summani kiriting. Jadvaldan birinchi manfiy kun va eng past qoldiqni tekshiring. Hisobga faqat sizga ko‘rinadigan jadvaldagi qarzlar va rejalashtirilgan sof o‘tkazmalar kiradi. Bu sahifadagi qo‘shimcha summalar vaqtinchalik.
+4. Zarur bo‘lsa, **Rejadagi xarajat** bilan kargo yoki yangi partiya uchun sana va summani kiriting. Jadvaldan birinchi manfiy kun va eng past qoldiqni tekshiring. Hisobga faqat sizga ko‘rinadigan jadvaldagi qarzlar va rejalashtirilgan sof o‘tkazmalar kiradi. **Rejani saqlash** tugmasi qo‘shimcha xarajatlarni shu kompaniyadagi shaxsiy hisobingizga yozadi. Faqat bugundan boshlab 30 kunlik xarajatlar ko‘rsatiladi. Qo‘ldagi mablag‘ saqlanmaydi. Bir xil sana va summa qarzda ham bo‘lsa, takroriy to‘lovni tekshiring.
 
 ## Bozor ma’lumotlari
 
@@ -38,8 +38,17 @@ date,id,product,category,price,sales,keyword,position
 
 Bir sana va ID uchun bitta qator kiriting. Narx butun so‘mda beriladi. Sotuv sonini bir xil davomiylikdagi davrlar bo‘yicha kiriting. Noma’lum sotuvni bo‘sh qoldiring. Kalit so‘z bilan qidiruvdagi o‘rin birga kiritiladi. O‘rin faqat bir xil so‘z bo‘yicha solishtiriladi.
 
-**Faylni kuzatish** tugmasi brauzer qo‘llasa ko‘rinadi. Sahifa ochiq turganda tanlangan fayl yangilanishi har 15 soniyada tekshiriladi. Narx tarixini saqlash uchun eski satrlarni qoldirib, yangi sanaga qator qo‘shing. Fayl serverga yuborilmaydi. SavdoIQ Uzum’dan raqobatchi narxlarini mustaqil yig‘maydi.
+**Faylni kuzatish** tugmasi brauzer qo‘llasa ko‘rinadi. Sahifa ochiq turganda tanlangan fayl yangilanishi har 15 soniyada tekshiriladi. Narx tarixini saqlash uchun eski satrlarni qoldirib, yangi sanaga qator qo‘shing. Fayl brauzerda o‘qiladi. **Tarixga qo‘shish** tugmasi bilan jadvaldagi kuzatuvlarni shaxsiy hisobingizga yozishingiz mumkin. **Saqlangan tarix** ularni boshqa qurilmada ham ochadi. Takroriy qiymat ikki marta sanalmaydi. Bir xil sana va ID uchun boshqa qiymat mavjud bo‘lsa, saqlash bekor qilinadi. SavdoIQ Uzum’dan raqobatchi narxlarini mustaqil yig‘maydi.
 
 ## Sotuv voronkasi
 
 **Sotuv voronkasi → Ko‘rsatishdan buyurtmagacha** bo‘limida aynan shu do‘kon va davrga mos ko‘rsatish, kartochka ochilishi va savatga qo‘shish sonlarini Uzum kabinetidan kiriting. Buyurtmalar soni SavdoIQ’dan keladi. Har bir foiz avvalgi bosqichga nisbatan hisoblanadi. Kiritilgan qiymatlar foydalanuvchi, kompaniya, do‘kon va davr bo‘yicha shu brauzerda saqlanadi.
+
+**CSV shablon** tanlangan do‘kon va davr bilan yuklanadi. Sarlavhalarni saqlang. Bir sana oralig‘i va do‘kon uchun bitta qator kiriting. SavdoIQ avtomatik ravishda mos qatorni tanlaydi. **Saqlash** qiymatlarni shu brauzerda saqlaydi.
+
+- `impressions`, `opens`, `cart` ustunlariga ko‘rsatishlar, kartochka ochilishlari va savatga qo‘shishlar sonini kiriting.
+- `ad_spend` va `ad_revenue` ixtiyoriy. Bir kampaniya va davrdagi sarf hamda reklama orqali kelgan tushumni butun so‘mda yozing. ROAS reklama tushumini sarfga bo‘lib hisoblanadi. Ma’lumot yetishmasa qiymat bo‘sh qoladi. Bu raqam savdoning umumiy foydasiga ta’sir qilmaydi.
+
+## Haftalik ogohlantirishlar
+
+Telegram’da haftalik hisobot yoqilgan bo‘lsa, foyda va marja pasayishi, zarardagi SKU va reklamaga sarflangan ulush zararsizlik chegarasidan oshgani haqida haftalik hisobotda va saytda xabar ko‘rasiz. Bir foydalanuvchi va kompaniya uchun bitta davrda bitta xabar beriladi.

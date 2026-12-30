@@ -81,8 +81,7 @@ router.post('/assistant', ah(async (req, res) => {
   const { user, membership, plan } = companyCtx(req);
   if (!pilotAccess(user.role, membership?.role, plan)) throw AppError.forbidden();
   if (req.body?.warm === true && Object.keys(req.body).length === 1) {
-    warmModel();
-    res.status(204).end();
+    res.set('Cache-Control', 'no-store').json({ ready: await warmModel() });
     return;
   }
   const input = assistantRequest.parse(req.body);

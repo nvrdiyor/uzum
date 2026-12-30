@@ -82,6 +82,7 @@ interface NewsItem {
   target: Target;
   gate?: Gate;
   money?: boolean;
+  pilot?: boolean;
 }
 
 interface NewsGroup {
@@ -99,6 +100,38 @@ const feat = (feature: FeatureId, fullOnly = false): Gate => ({ feature, fullOnl
 const TEAM: Gate = { team: true };
 
 const GROUPS: NewsGroup[] = [
+  {
+    k: 'advisor', icon: Bot, tone: 'brand',
+    items: [
+      { k: 'ai', target: page('/dashboard#assistant'), pilot: true, money: true },
+      { k: 'context', target: page('/dashboard#assistant'), gate: feat('dashboard_realtime'), money: true },
+      { k: 'batch', target: page('/batch-profit'), gate: feat('cost_price'), money: true },
+    ],
+  },
+  {
+    k: 'accounts', icon: Wallet, tone: 'violet',
+    items: [
+      { k: 'storage', target: page('/product-profit'), gate: feat('unit_economics'), money: true },
+      { k: 'cash', target: page('/payout'), gate: feat('unit_economics'), money: true },
+    ],
+  },
+  {
+    k: 'imports', icon: TrendingUp, tone: 'info',
+    items: [
+      { k: 'history', target: page('/price-map'), gate: feat('price_map') },
+      { k: 'traffic', target: page('/funnel'), gate: feat('sales_analytics') },
+      { k: 'ads', target: page('/funnel'), gate: feat('sales_analytics'), money: true },
+    ],
+  },
+  {
+    k: 'risks', icon: BellRing, tone: 'warn',
+    items: [
+      { k: 'weekly', target: settings('notifications'), gate: feat('telegram_notifications'), money: true },
+    ],
+  },
+];
+
+const DECEMBER_29: NewsGroup[] = [
   {
     k: 'profit',
     icon: Bot,
@@ -298,6 +331,7 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
   const canSee = useCanSeeSettings();
   const view = useView();
   const money = useSeesMoney();
+  const pilot = useSession(s => s.me?.localAssistant);
   const features = useSession((s) => s.me?.features);
   const members = useSession((s) => s.me?.limits.members ?? 1);
   const keys = isMacLike() ? '⌘K' : 'Ctrl+K';
@@ -323,6 +357,7 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
         .map((g) => {
           const rows: Row[] = [];
           for (const item of g.items) {
+            if (item.pilot && !pilot) continue;
             if (!visible(item.target) || (item.money && !money)) {
               hidden += 1;
               continue;
@@ -341,11 +376,12 @@ export function NewsDialog({ open, onClose }: NewsDialogProps) {
         .filter((g) => g.rows.length > 0);
     const current = build(GROUPS);
     const archives = [
+      { date: '2026-12-29', groups: build(DECEMBER_29) },
       { date: '2026-12-20', groups: build(DECEMBER_GROUPS) },
       { date: '2026-10-27', groups: build(OCTOBER_GROUPS) },
     ].filter((entry) => entry.groups.length > 0);
     return { groups: current, archives, hiddenCount: hidden, anyLocked: locked };
-  }, [features, members, canOpen, canSee, money, lang, keys]);
+  }, [features, members, canOpen, canSee, money, pilot, lang, keys]);
 
   const openPalette = () => {
     onClose();

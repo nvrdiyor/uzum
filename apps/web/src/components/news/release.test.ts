@@ -9,7 +9,7 @@ test('Yangiliklar har bir foydalanuvchiga yangi relizda yana bir marta chiqadi',
     else Reflect.deleteProperty(globalThis, 'localStorage');
   });
 
-  const saved = new Map([['sq-news-seen:owner', '2026-12-20']]);
+  const saved = new Map([['sq-news-seen:owner', '2026-12-29']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
