@@ -44,7 +44,7 @@ import {
   type TopProductRow,
 } from '@savdoiq/shared';
 import { ah, AppError } from '../lib/errors.js';
-import { assistantRequest, modelReport, pilotAccess, warmModel } from '../services/local-ai.js';
+import { assistantRequest, chatReply, chatRequest, modelReport, pilotAccess, warmModel } from '../services/local-ai.js';
 import { netForDashboard, productSalesNet } from '../services/unit-report.js';
 import { factorNames, profitDecline } from '../services/profit-change.js';
 import { companyCtx, requireAuth, requireCompany } from '../lib/auth.js';
@@ -76,6 +76,29 @@ import { getUzumBalance } from '../services/balance.js';
 
 const router = Router();
 router.use(requireAuth, requireCompany);
+
+router.post('/assistant/chat', ah(async (req, res) => {
+  const { user, membership, plan } = companyCtx(req);
+  if (!pilotAccess(user.role, membership?.role, plan)) throw AppError.forbidden();
+  const input = chatRequest.parse(req.body);
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
+  res.set({
+    'Content-Type': 'application/x-ndjson; charset=utf-8',
+    'Cache-Control': 'no-store, no-transform',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders();
+  const heartbeat = setInterval(() => { if (!res.destroyed) res.write('\n'); }, 10000);
+  try {
+    const ok = await chatReply(input, text => {
+      if (!res.destroyed) res.write(JSON.stringify({ text }) + '\n');
+    }, controller.signal);
+    if (!res.destroyed) res.end(JSON.stringify({ done: true, ok }) + '\n');
+  } finally {
+    clearInterval(heartbeat);
+  }
+}));
 
 router.post('/assistant', ah(async (req, res) => {
   const { user, membership, plan } = companyCtx(req);

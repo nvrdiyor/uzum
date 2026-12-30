@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chatReply, chatRequest } from './local-ai.js';
+
+const input = {
+  language: 'uz' as const, question: 'Bu ko‘p emasmi?', facts: '30 kunda 4 dona sotilgan',
+  history: [{ question: '25 dona olsamchi?', answer: 'Barchasi sotilsa, foyda bo‘ladi.' }],
+};
+
+test('Follow-ups use natural language generation, handle split UTF-8 and ignore invented amounts', async t => {
+  const encoder = new TextEncoder();
+  const content = ['Sotuv sur’ati past.', ' Avval kichik partiya oling.', ' 999999 so‘m foyda.'];
+  const data = encoder.encode(content.map(text => JSON.stringify({ message: { content: text } })).join('\n') + '\n{"done":true}');
+  let request: any;
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(url, 'http://127.0.0.1:11434/api/chat');
+    request = JSON.parse(String(options.body));
+    return new Response(new ReadableStream({
+      start(c) { for (const byte of data) c.enqueue(new Uint8Array([byte])); c.close(); },
+    }));
+  });
+  const result: string[] = [];
+  const signal = new AbortController().signal;
+  assert.equal(await chatReply(input, s => result.push(s), signal), true);
+  assert.equal(request.format, undefined);
+  assert.equal(request.stream, true);
+  assert.deepEqual(request.messages.map((m: {role: string}) => m.role), ['system', 'user', 'assistant', 'user']);
+  assert.equal(request.messages[2].content, input.history[0].answer);
+  assert.equal(request.messages[3].content, input.facts + '\n\n' + input.question);
+  assert.deepEqual(result, content.slice(0, 2));
+  assert.equal(await chatReply({ ...input, facts: 'token abc' }, () => {}, signal), false);
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('Disconnected, broken and unsupported numeric replies never become a successful answer', async t => {
+  assert.equal(chatRequest.safeParse({ ...input, companyId: 'other' }).success, false);
+  assert.equal(chatRequest.safeParse({ ...input, history: Array(3).fill(input.history[0]) }).success, false);
+  const mock = t.mock.method(globalThis, 'fetch', async (_url: string, _init: RequestInit) => new Response('{"message":{"content":"999 999 so‘m."},"done":true}\n'));
+  const signal = new AbortController().signal;
+  const output: string[] = [];
+  assert.equal(await chatReply(input, v => output.push(v), signal), false);
+  mock.mock.mockImplementation(async () => new Response('invalid'));
+  assert.equal(await chatReply(input, v => output.push(v), signal), false);
+  mock.mock.mockImplementation(async (_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+    init.signal!.addEventListener('abort', () => reject(new Error('cancelled')));
+  }));
+  const abort = new AbortController();
+  const active = chatReply(input, v => output.push(v), abort.signal);
+  assert.equal(await chatReply(input, () => {}, signal), false);
+  abort.abort();
+  assert.equal(await active, false);
+  mock.mock.mockImplementation(async () => new Response('{"message":{"content":"Yana so‘rang."},"done":true}'));
+  assert.equal(await chatReply(input, v => output.push(v), signal), true);
+  assert.deepEqual(output, ['Yana so‘rang.']);
+});

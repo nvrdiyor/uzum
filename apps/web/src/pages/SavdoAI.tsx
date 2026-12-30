@@ -19,23 +19,23 @@ const copy = {
   uz: {
     title: 'Savdoingiz haqida so‘rang',
     subtitle: 'Tushum va foydani solishtiring, zararli tovarlarni toping yoki xaridni rejalang.',
-    reset: 'Yangi suhbat', ready: 'Suhbatga tayyor', loading: 'Yordamchi tayyorlanmoqda', rules: 'Hisobot rejimi',
+    reset: 'Yangi suhbat', ready: 'Suhbatga tayyor', loading: 'AI javob yozmoqda', rules: 'Hisobot rejimi',
     note: 'Suhbat sahifadan chiqqanda tozalanadi. Maxfiy ma’lumot yozmang.',
-    placeholder: 'Masalan, kecha qancha foyda qildim?',
+    placeholder: 'Savolingizni yozing…',
   },
   ru: {
     title: 'Что узнать о продажах?',
     subtitle: 'Сравните выручку и прибыль, найдите убыточные товары или спланируйте закупку.',
-    reset: 'Новый чат', ready: 'Готов к диалогу', loading: 'Подготовка помощника', rules: 'Режим отчётов',
+    reset: 'Новый чат', ready: 'Готов к диалогу', loading: 'ИИ готовит ответ', rules: 'Режим отчётов',
     note: 'Чат очищается при выходе со страницы. Не вводите конфиденциальные данные.',
-    placeholder: 'Например, какая прибыль была вчера?',
+    placeholder: 'Задайте вопрос…',
   },
   en: {
     title: 'Ask about your sales',
     subtitle: 'Compare revenue and profit, find loss-making products or plan your next purchase.',
-    reset: 'New chat', ready: 'Ready to chat', loading: 'Preparing assistant', rules: 'Report mode',
+    reset: 'New chat', ready: 'Ready to chat', loading: 'AI is replying', rules: 'Report mode',
     note: 'Chat clears when you leave this page. Keep private information out of the chat.',
-    placeholder: 'For example, how much profit did I make yesterday?',
+    placeholder: 'Ask a question…',
   },
 };
 
@@ -81,7 +81,7 @@ export default function SavdoAI() {
 const icons = [BarChart3, TrendingUp, Megaphone, TrendingDown, Sparkles, Package, Wallet, Boxes];
 
 function Chat({ data }: { data: DashboardResponse }) {
-  const { t, buyLabel, pilot, state, input, setInput, warm, busy, pending, ask, history, examples, openReport, clear }
+  const { t, buyLabel, pilot, state, input, setInput, chat, cancel, busy, pending, ask, history, examples, openReport, clear }
     = useShopAssistant(data, 40);
   const ui = copy[useLang()];
   const common = useT('common');
@@ -107,7 +107,7 @@ function Chat({ data }: { data: DashboardResponse }) {
     scroll();
     window.addEventListener('resize', scroll);
     return () => window.removeEventListener('resize', scroll);
-  }, [history, pending, started]);
+  }, [history.length, history[0]?.comment, pending, started]);
 
   useEffect(() => {
     const el = field.current;
@@ -134,7 +134,7 @@ function Chat({ data }: { data: DashboardResponse }) {
           </div>
           <div className="min-w-0">
             <h1 className="font-display text-lg font-bold leading-tight tracking-tight sm:text-2xl">SavdoIQ AI</h1>
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted" role="status" title={pilot ? t.info : t.hint}>
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted" role="status" title={pilot ? chat.info : t.hint}>
               <span className={pilot && state === 'loading' ? 'h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400' : 'h-1.5 w-1.5 rounded-full bg-brand'} />
               <span className="truncate">{mode}</span>
             </div>
@@ -181,7 +181,18 @@ function Chat({ data }: { data: DashboardResponse }) {
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink"><Bot className="h-5 w-5" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="mb-1.5 font-semibold">SavdoIQ AI</div>
-                    <ReportText answer={entry.answer} />
+                    {entry.answer && <>
+                      {pilot && <div className="mb-1 text-xs font-medium text-muted">{t.local}</div>}
+                      <ReportText answer={entry.answer} />
+                    </>}
+                    {entry.comment && <div className={entry.answer ? 'mt-3 rounded-xl border border-brand/20 bg-brand/5 px-3 py-2.5' : ''}>
+                      {entry.answer && <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
+                        <Sparkles className="h-3.5 w-3.5" />{chat.label}
+                      </div>}
+                      <p className="whitespace-pre-wrap leading-7">{entry.comment}</p>
+                    </div>}
+                    {entry.notice && <p className="mt-2 text-sm text-muted">{entry.notice}</p>}
+                    {state === 'loading' && i === history.length - 1 && <p role="status" className="mt-2 animate-pulse text-sm text-muted">{chat.writing}</p>}
                     {entry.link && <Link to={entry.link} onClick={() => openReport(entry)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline">
                       {t.report}<ArrowRight className="h-3.5 w-3.5" />
                     </Link>}
@@ -189,7 +200,7 @@ function Chat({ data }: { data: DashboardResponse }) {
                 </div>
               </div>
             ))}
-            {busy && <div className="space-y-3">{userMessage(pending)}<p role="status" className="animate-pulse text-sm text-muted">{t.thinking}</p></div>}
+            {pending && <div className="space-y-3">{userMessage(pending)}<p role="status" className="animate-pulse text-sm text-muted">{t.thinking}</p></div>}
           </div>
         )}
       </div>
@@ -201,7 +212,7 @@ function Chat({ data }: { data: DashboardResponse }) {
         </div>}
         <form className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 shadow-sm transition-colors focus-within:border-brand/70"
           onSubmit={event => { event.preventDefault(); prompt(input); }}>
-          <textarea ref={field} rows={1} maxLength={200} aria-label={t.ask} value={input} onFocus={warm}
+          <textarea ref={field} rows={1} maxLength={200} aria-label={t.ask} value={input}
             onChange={e => setInput(e.target.value)} placeholder={ui.placeholder}
             className="min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none placeholder:text-muted sm:px-3"
             onKeyDown={event => {
@@ -210,9 +221,12 @@ function Chat({ data }: { data: DashboardResponse }) {
                 prompt(input);
               }
             }} />
-          <button className="btn-primary h-10 w-10 shrink-0 rounded-xl p-0" disabled={!input.trim() || busy} aria-label={t.send}>
+          {state === 'loading' ? <button type="button" onClick={cancel}
+            className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line px-3 text-xs font-medium hover:bg-surface-2">
+            <span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-current" />{chat.cancel}
+          </button> : <button className="btn-primary h-10 w-10 shrink-0 rounded-xl p-0" disabled={!input.trim() || busy} aria-label={t.send}>
             <Send className="h-5 w-5" />
-          </button>
+          </button>}
         </form>
         <p className="mt-2 text-center text-[11px] leading-4 text-muted">{ui.note}</p>
       </div>

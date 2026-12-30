@@ -1,5 +1,5 @@
 // Mahalliy tasniflash. Har bir savolga eng yaqin namunani so‘z bo‘laklaridan
-// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida noaniq savollar mahalliy modelga ham beriladi.
+// topamiz, sonlarni esa doim aniq hisobotdan olamiz. Sinov rejimida model hisobotni izohlaydi.
 const examples = {
   restock: ['qaysi tovardan olay', 'maslahat ber qaysini qancha olay', 'nechta sotib olay', 'что докупить', 'how many to restock'],
   popular: ['eng ko‘p sotilgan', 'qaysi tovar yaxshi sotilyapti', 'лучше всего продается', 'best sellers'],

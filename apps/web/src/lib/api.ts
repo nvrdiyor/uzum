@@ -82,7 +82,7 @@ function buildUrl(path: string, query?: Query): string {
 async function request<T>(
   method: string,
   path: string,
-  opts: { query?: Query; body?: unknown; signal?: AbortSignal; raw?: boolean } = {},
+  opts: { query?: Query; body?: unknown; signal?: AbortSignal; raw?: boolean; stream?: boolean } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = getToken();
@@ -99,6 +99,7 @@ async function request<T>(
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
 
+  if (opts.stream && res.ok) return res as T;
   if (opts.raw) {
     if (!res.ok) {
       // Server sababini aytgan bo'lsa (masalan "ochiq yo'qotish topilmadi") — o'shani ko'rsatamiz
@@ -144,6 +145,8 @@ async function request<T>(
 }
 
 export const api = {
+  stream: (path: string, body: unknown, signal: AbortSignal) =>
+    request<Response>('POST', path, { body, signal, stream: true }),
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
   post: <T>(path: string, body?: unknown, query?: Query) => request<T>('POST', path, { body, query }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),

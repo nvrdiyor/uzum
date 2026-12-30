@@ -53,13 +53,20 @@ test('Uzum ad costs agree across SKU, product, promotions and Excel', async (sui
     return res;
   }
   await suite.test('the local AI endpoint is limited to the admin owner and never accepts another company', async () => {
-    const post = (body: object, company?: string) => fetch(base + '/analytics/assistant', {
+    const post = (body: object, company?: string, suffix = '') => fetch(base + '/analytics/assistant' + suffix, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token,
         ...(company ? { 'x-company-id': company } : {}) }, body: JSON.stringify(body),
     });
+    const chat = { question: 'How?', language: 'en', facts: '', history: [] };
+    assert.equal((await post(chat, undefined, '/chat')).status, 403);
     assert.equal((await post({ question: 'Budget' })).status, 403);
     await prisma.user.update({ where: { id: owner.id }, data: { role: 'admin' } });
     try {
+      assert.equal((await post(chat, 'another-company', '/chat')).status, 403);
+      assert.equal((await post({ ...chat, companyId }, undefined, '/chat')).status, 400);
+      const blocked = await post({ ...chat, question: 'token abc' }, undefined, '/chat');
+      assert.match(blocked.headers.get('content-type')!, /ndjson/);
+      assert.deepEqual(await blocked.json(), { done: true, ok: false });
       assert.equal((await post({ question: 'Sales' }, 'another-company')).status, 403);
       assert.equal((await post({ question: 'a'.repeat(201) })).status, 400);
       assert.equal((await post({ question: 'Sales', companyId })).status, 400);

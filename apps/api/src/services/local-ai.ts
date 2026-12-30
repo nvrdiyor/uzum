@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { hasTranslator, translateUzbek } from './translate.js';
 import { featureAccess, type PlanId } from '@savdoiq/shared';
 import { z } from 'zod';
 
@@ -77,12 +78,13 @@ export function warmModel(): Promise<boolean> {
   return warming;
 }
 
+const secret = /\b(?:bearer|token|api[_ -]?key|password|parol)\b|\d{7,}:[\w-]{20,}|[\w-]{36,}/i;
 let running = false;
 let nextAt = 0;
 export async function modelReport({ question, previous }: Question, warm = false): Promise<Topic | null> {
   // One request on the CPU at a time. Other callers immediately use the rule-based assistant.
   if (running || Date.now() < nextAt || building()) return null;
-  if (/\b(?:bearer|token|api[_ -]?key|password|parol)\b|\d{7,}:[\w-]{20,}|[\w-]{36,}/i.test(question)) return null;
+  if (secret.test(question)) return null;
   running = true;
   nextAt = Date.now() + 2500;
   try {
@@ -111,5 +113,99 @@ export async function modelReport({ question, previous }: Question, warm = false
     return null;
   } finally {
     running = false;
+  }
+}
+
+export const chatRequest = z.object({
+  language: z.enum(['uz', 'ru', 'en']),
+  question: z.string().trim().min(1).max(200),
+  facts: z.string().max(360),
+  history: z.array(z.object({
+    question: z.string().max(120),
+    answer: z.string().max(200),
+  }).strict()).max(2),
+}).strict();
+
+type ChatRequest = z.infer<typeof chatRequest>;
+const advisor = 'SavdoIQ marketplace advisor. Reply only in English, even to Uzbek. Give one practical tip with a reason, in two short sentences. Calculations are already shown. No numbers, estimates or invented facts. If information is missing ask a question.';
+const instructions = {
+  uz: 'Siz SavdoIQ savdo maslahatchisisiz. Oxirgi savolga o‘zbek tilida 1-2 qisqa gap bilan javob bering. Hisob ekranda bor. Raqamlarni takrorlamang. Aniq sabab yoki amaliy taklif bering. Ma’lumot yetmasa so‘rang.',
+  ru: 'Вы консультант по продажам SavdoIQ. Ответьте на последний вопрос по-русски в 1-2 коротких фразах. Расчёт уже на экране. Не пишите цифры. Дайте конкретный совет с причиной. Если данных мало, уточните.',
+  en: 'You are the SavdoIQ sales coach. Answer the last question in 1-2 short English sentences. Calculations are on screen. Use no numbers. Give practical advice and a reason. Ask if information is missing.',
+};
+
+// Chat is read-only. No tools, URL overrides, database credentials or persistent sessions.
+export async function chatReply(input: ChatRequest, send: (sentence: string) => void, signal: AbortSignal) {
+  if (running || building() || signal.aborted) return false;
+  const { question, language, facts, history } = input;
+  if (secret.test([question, facts, ...history.flatMap(h => [h.question, h.answer])].join('\n'))) return false;
+  const translate = language === 'uz' && hasTranslator();
+  const messages = [
+    { role: 'system', content: translate ? advisor : instructions[language] },
+    ...history.flatMap(h => [{ role: 'user', content: h.question }, { role: 'assistant', content: h.answer }]),
+    { role: 'user', content: facts ? facts + '\n\n' + question : question },
+  ];
+  const controller = new AbortController();
+  const timeout = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(150000)]);
+  const timer = setInterval(() => { if (building()) controller.abort(); }, 2500);
+  running = true;
+  let sent = 0;
+  try {
+    const response = await fetch('http://127.0.0.1:11434/api/chat', {
+      method: 'POST', redirect: 'error', signal: timeout,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: localModel, stream: true, think: false, keep_alive: '80s',
+        options: { num_ctx: 1024, num_thread: 2, num_batch: 128, num_predict: translate ? 76 : 112, temperature: 0.25, use_mmap: true },
+        messages,
+      }),
+    });
+    if (!response.ok || !response.body) return false;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let pending = '';
+    // Only emit complete sentences. Numeric results belong to the verified report, never to generated prose.
+    async function publish(value: string) {
+      let text = value.replace(/\*\*/g, '').trim();
+      if (!text || /[\p{N}<>]|https?:|qwen|ollama/iu.test(text) || !/\p{L}/u.test(text)) return;
+      if (translate) {
+        text = await translateUzbek(text, timeout);
+        if (!text || /[\p{N}<>]|https?:|qwen|ollama/iu.test(text)) return;
+      }
+      if (sent >= 2 || timeout.aborted) return;
+      send((sent ? ' ' : '') + text);
+      sent++;
+    }
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      buffer = done ? '' : lines.pop()!;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.error || signal.aborted) return false;
+        pending += event.message?.content ?? '';
+        // Avoid splitting decimals into a numeric prefix and an ungrounded suffix.
+        const parts = pending.split(/(?<=[.!?])\s+|\n+/u);
+        pending = parts.pop() ?? '';
+        for (const sentence of parts) await publish(sentence);
+        if (event.done) {
+          if (event.done_reason !== 'length' || /[.!?]$/.test(pending.trim())) await publish(pending);
+          return sent > 0;
+        }
+        if (sent >= 2) return true;
+      }
+      if (done) break;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    clearInterval(timer);
+    controller.abort();
+    running = false;
+    releaseOnBuild();
   }
 }
