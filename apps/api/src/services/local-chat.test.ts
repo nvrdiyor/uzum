@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chatReply, chatRequest } from './local-ai.js';
+import { adviceMessages, chatReply, chatRequest } from './local-ai.js';
 
 const input = {
   language: 'uz' as const, question: 'Bu ko‘p emasmi?', facts: '30 kunda 4 dona sotilgan',
@@ -30,6 +30,19 @@ test('Follow-ups use natural language generation, handle split UTF-8 and ignore 
   assert.deepEqual(result, content.slice(0, 2));
   assert.equal(await chatReply({ ...input, facts: 'token abc' }, () => {}, signal), false);
   assert.equal(mock.mock.callCount(), 1);
+});
+
+test('The translator gets English output instructions without an Uzbek assistant example', () => {
+  const followUp = { ...input, question: 'Reklamasiz tezroq sotish uchun nima qilay?', facts: '' };
+  const messages = adviceMessages(followUp);
+  assert.deepEqual(messages.map(m => m.role), ['system', 'user']);
+  assert.match(messages[0].content, /English/);
+  assert.equal(messages[1].content, 'Previous: 25 dona olsamchi?\nBarchasi sotilsa, foyda bo‘ladi.\nQuestion: ' +
+    followUp.question + '\nAnswer in English.');
+  const projected = adviceMessages({ ...input, projection: true })[1].content;
+  assert.ok(projected.includes(input.facts) && projected.includes(input.question));
+  assert.match(projected, /risk of unsold goods/);
+  assert.doesNotMatch(projected, /Previous:/);
 });
 
 test('Projected stock advice cannot restate a made-up or guaranteed profit', async t => {

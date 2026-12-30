@@ -128,7 +128,19 @@ export const chatRequest = z.object({
 }).strict();
 
 type ChatRequest = z.infer<typeof chatRequest>;
-const advisor = 'SavdoIQ marketplace advisor. Reply only in English, even to Uzbek. Give one practical tip with a reason, in two short sentences. Calculations are already shown. No numbers, estimates or invented facts. If information is missing ask a question.';
+const advisor = 'You are SavdoIQ, a sales advisor. Answer the latest question ONLY in simple English for translation. Give one practical suggestion and a reason. Use short clear sentences. No numbers or invented facts.';
+
+// Keep translated replies out of the English assistant role. Otherwise the
+// model imitates Uzbek history and the English-to-Uzbek translator runs twice.
+export function adviceMessages(input: ChatRequest) {
+  const { facts, question, history, projection } = input;
+  const last = history.at(-1);
+  const context = projection || !last ? '' : 'Previous: ' + last.question + '\n' + last.answer + '\n';
+  const task = projection ? 'The estimate is already shown. Explain how to reduce the risk of unsold goods. ' : '';
+  const text = context + (facts ? 'Facts: ' + facts + '\n' : '') + 'Question: ' + question + '\n' + task + 'Answer in English.';
+  return [{ role: 'system', content: advisor }, { role: 'user', content: text }];
+}
+
 const instructions = {
   uz: 'Siz SavdoIQ savdo maslahatchisisiz. Oxirgi savolga o‘zbek tilida 1-2 qisqa gap bilan javob bering. Hisob ekranda bor. Raqamlarni takrorlamang. Aniq sabab yoki amaliy taklif bering. Ma’lumot yetmasa so‘rang.',
   ru: 'Вы консультант по продажам SavdoIQ. Ответьте на последний вопрос по-русски в 1-2 коротких фразах. Расчёт уже на экране. Не пишите цифры. Дайте конкретный совет с причиной. Если данных мало, уточните.',
@@ -149,8 +161,8 @@ export async function chatReply(input: ChatRequest, send: (sentence: string) => 
   if (secret.test([question, facts, ...history.flatMap(h => [h.question, h.answer])].join('\n'))) return false;
   const translate = language === 'uz' && hasTranslator();
   const task = input.projection ? '\nOnly explain how to avoid unsold inventory for this order. No profit claims.' : '';
-  const messages = [
-    { role: 'system', content: translate ? advisor : instructions[language] },
+  const messages = translate ? adviceMessages(input) : [
+    { role: 'system', content: instructions[language] },
     ...history.flatMap(h => [{ role: 'user', content: h.question }, { role: 'assistant', content: h.answer }]),
     { role: 'user', content: (facts ? facts + '\n\n' + question : question) + task },
   ];
@@ -165,7 +177,8 @@ export async function chatReply(input: ChatRequest, send: (sentence: string) => 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: localModel, stream: true, think: false, keep_alive: '80s',
-        options: { num_ctx: 1024, num_thread: 2, num_batch: 128, num_predict: translate ? 76 : 112, temperature: 0.25, use_mmap: true },
+        options: { num_ctx: 1024, num_thread: 2, num_batch: 128, use_mmap: true,
+          ...(translate ? { num_predict: 76, temperature: 0.15, seed: 37 } : { num_predict: 112, temperature: 0.25 }) },
         messages,
       }),
     });
@@ -179,7 +192,11 @@ export async function chatReply(input: ChatRequest, send: (sentence: string) => 
       let text = value.replace(/\*\*/g, '').trim();
       if (!allowedSentence(text, input.projection)) return;
       if (translate) {
-        text = await translateUzbek(text, timeout);
+        // Translate English only and disambiguate stock terms that also mean body weight.
+        if (/[а-яё]|[‘ʻʼ]|(?:^| )(?:uchun|sotish|mijozlar|mahsulot|sizning|sotib|kerak)\b/iu.test(text)) return;
+        const plain = text.replace(/\boverstocking\b/gi, 'buying too many goods')
+          .replace(/\boverstock\b/gi, 'unsold goods');
+        text = await translateUzbek(plain, timeout);
         if (!allowedSentence(text, input.projection)) return;
       }
       if (sent >= 2 || timeout.aborted) return;
