@@ -27,4 +27,5 @@ export const PERIOD_PRESETS: readonly Exclude<PresetKey, 'custom'>[] = [
   'thisMonth',
   'lastMonth',
   'thisYear',
+  'lastYear',
 ];

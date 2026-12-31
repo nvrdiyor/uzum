@@ -227,7 +227,8 @@ export type PresetRange =
   | 'thisMonth'
   | 'lastMonth'
   | 'last90'
-  | 'thisYear';
+  | 'thisYear'
+  | 'lastYear';
 
 export function presetPeriod(preset: PresetRange, now = new Date()): Period {
   // "Bugun" — savdo kuni bo'yicha: Toshkentda yarim tundan keyin yangi kun boshlanadi, soat 05:00 da emas
@@ -267,6 +268,10 @@ export function presetPeriod(preset: PresetRange, now = new Date()): Period {
       const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
       const last = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
       return { from: toISODate(first), to: toISODate(last) };
+    }
+    case 'lastYear': {
+      const year = today.getUTCFullYear() - 1;
+      return { from: toISODate(new Date(Date.UTC(year, 0, 1))), to: toISODate(new Date(Date.UTC(year, 11, 31))) };
     }
     case 'thisYear': {
       const first = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
