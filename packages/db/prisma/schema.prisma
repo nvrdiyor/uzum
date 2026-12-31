@@ -836,6 +836,7 @@ model Notification {
   userId    String
   type      String    @default("info")
   channel   String    @default("app")
+  buttonText  String?
   title     String
   body      String?
   link      String?

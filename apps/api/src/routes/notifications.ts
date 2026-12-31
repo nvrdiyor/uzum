@@ -80,7 +80,7 @@ export async function notifyUsers(userIds: string[], payload: NotifyPayload): Pr
 
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
-    select: { id: true, botChatId: true },
+    select: { id: true, botChatId: true, telegramId: true },
   });
 
   const text = telegramText(payload);
@@ -99,13 +99,9 @@ export async function notifyUsers(userIds: string[], payload: NotifyPayload): Pr
       select: { id: true },
     });
     if (payload.telegram !== false) {
-      const ok = await sendTelegram(u.botChatId, text);
+      const ok = await sendTelegram(u.botChatId ?? u.telegramId, text);
       if (ok) {
         sent += 1;
-        /**
-         * `sentAt` yozilmasa, navbatchi ishchi bu xabarni "hali yuborilmagan"
-         * deb topib, Telegramga IKKINCHI marta jo'natadi.
-         */
         await prisma.notification.update({ where: { id: created.id }, data: { sentAt: new Date() } });
       }
     }

@@ -2226,6 +2226,7 @@ async function finishJob(run: SyncRun): Promise<void> {
       await notifyCompanyOwners(run.companyId, {
         type: 'success',
         title: 'Ma’lumotlar tayyor',
+        telegram: false, // The bot sends the localized full-sync result or edits its progress message.
         body: `Uzum kabinetingiz sinxronlandi. ${summary}`,
         link: '/dashboard',
       });
@@ -2315,6 +2316,7 @@ async function failJob(
     await notifyCompanyOwners(job.companyId, {
       type: 'danger',
       title: 'Sinxronizatsiya bajarilmadi',
+      telegram: job.type !== 'full',
       body: keyRejected
         ? `${message}. API kalitni tekshirib, qayta urinib ko‘ring.`
         : `${message}. Hech narsa qilish shart emas — aloqa tiklanganda sinxron o‘zi davom etadi.`,

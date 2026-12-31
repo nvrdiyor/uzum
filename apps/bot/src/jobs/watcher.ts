@@ -9,7 +9,7 @@
  *
  * Har qanday xato jarayonni to'xtatmaydi — keyingi tsiklda qayta urinadi.
  */
-import { InlineKeyboard, type Bot } from 'grammy';
+import { GrammyError, InlineKeyboard, type Bot } from 'grammy';
 import { prisma } from '../lib/db.js';
 import { env } from '../lib/env.js';
 import { toBotLang, tr, type BotLang } from '../i18n.js';
@@ -80,15 +80,20 @@ async function notifyFinishedSyncs(bot: Bot<BotContext>): Promise<void> {
     const keyInfo = keyRejected ? await loadKeyFailInfo(job.companyId, job.uzumAccountId) : null;
     const owners = await prisma.membership.findMany({
       where: { companyId: job.companyId, role: 'owner' },
-      select: { user: { select: { id: true, botChatId: true, languageCode: true } } },
+      select: { user: { select: { id: true, botChatId: true, telegramId: true, languageCode: true } } },
     });
 
     // Takror yuborilmasligi uchun xabarlardan oldin belgilaymiz
-    await prisma.companySetting.upsert({
-      where: { companyId_key: { companyId: job.companyId, key: SYNC_SETTING_KEY } },
-      create: { companyId: job.companyId, key: SYNC_SETTING_KEY, value: job.id },
-      update: { value: job.id },
+    const where = { companyId: job.companyId, key: SYNC_SETTING_KEY };
+    if (!marker) {
+      await prisma.companySetting.upsert({
+        where: { companyId_key: where }, create: { ...where, value: '' }, update: {},
+      });
+    }
+    const claimed = await prisma.companySetting.updateMany({
+      where: { ...where, value: marker?.value ?? '' }, data: { value: job.id },
     });
+    if (!claimed.count) continue;
 
     if (job.status === 'done') {
       await prisma.company.update({
@@ -98,7 +103,7 @@ async function notifyFinishedSyncs(bot: Bot<BotContext>): Promise<void> {
     }
 
     for (const owner of owners) {
-      const chatId = owner.user.botChatId;
+      const chatId = owner.user.botChatId ?? owner.user.telegramId;
       if (!chatId) continue;
       // Sinxronni botdan o'zi boshlagan ega natijani o'sha xabarda oladi — ikkinchi marta yuborilmaydi
       if (followsJob(job.id, chatId)) continue;
@@ -153,8 +158,7 @@ async function deliverNotifications(bot: Bot<BotContext>): Promise<void> {
   const rows = await prisma.notification.findMany({
     where: {
       sentAt: null,
-      readAt: null,
-      channel: { not: 'reminder' }, // Eslatmalarni API ishchisi yuboradi va qayta urinadi.
+      channel: 'telegram',
       createdAt: { gte: new Date(Date.now() - NOTIFY_MAX_AGE_MS) },
     },
     orderBy: { createdAt: 'asc' },
@@ -165,6 +169,7 @@ async function deliverNotifications(bot: Bot<BotContext>): Promise<void> {
       title: true,
       body: true,
       link: true,
+      buttonText: true,
       user: { select: { botChatId: true, telegramId: true, languageCode: true } },
     },
   });
@@ -175,19 +180,31 @@ async function deliverNotifications(bot: Bot<BotContext>): Promise<void> {
     if (chatId) {
       const lang = toBotLang(n.user.languageCode);
       const url = n.link ? (/^https?:\/\//i.test(n.link) ? n.link : webLink(n.link)) : null;
-      const markup = url ? new InlineKeyboard().url(tr(lang, 'btn_open_site'), url) : undefined;
+      const markup = url ? new InlineKeyboard().url(n.buttonText || tr(lang, 'btn_open_site'), url) : undefined;
+      const claim = await prisma.notification.updateMany({
+        where: { id: n.id, channel: 'telegram', sentAt: null },
+        data: { channel: 'telegram-sending' },
+      });
+      if (!claim.count) continue;
       try {
         await bot.api.sendMessage(chatId, buildNotificationText(n.type, n.title, n.body), {
           parse_mode: 'HTML',
           link_preview_options: { is_disabled: true },
           reply_markup: markup,
         });
-      } catch {
-        // Yuborib bo'lmadi — baribir belgilaymiz, aks holda navbat tiqilib qoladi
+      } catch (error) {
+        // Telegram explicitly rejected a rate-limited request, so it is safe to retry.
+        const limited = error instanceof GrammyError && error.error_code === 429;
+        if (limited) {
+          await prisma.notification.update({ where: { id: n.id }, data: { channel: 'telegram' } });
+          await sleep((error.parameters.retry_after ?? 30) * 1000);
+          return;
+        }
+        await prisma.notification.update({ where: { id: n.id }, data: { channel: 'telegram-unconfirmed' } });
+        continue;
       }
+      await prisma.notification.update({ where: { id: n.id }, data: { channel: 'telegram', sentAt: new Date() } });
     }
-
-    await prisma.notification.update({ where: { id: n.id }, data: { sentAt: new Date() } });
     await sleep(SEND_DELAY_MS);
   }
 }
@@ -202,11 +219,14 @@ export async function runWatcherOnce(bot: Bot<BotContext>): Promise<void> {
 
 /** Kuzatuvchini ishga tushiradi (setInterval — tashqi paketsiz) */
 export function startWatcherJob(bot: Bot<BotContext>): NodeJS.Timeout {
+  let active = false;
   const timer = setInterval(() => {
+    if (active) return;
+    active = true;
     void runWatcherOnce(bot).catch((err: unknown) => {
       // eslint-disable-next-line no-console
       console.warn('[bot] kuzatuvchi xatosi:', err instanceof Error ? err.message : err);
-    });
+    }).finally(() => { active = false; });
   }, env.watcherIntervalMs);
   timer.unref();
   return timer;

@@ -68,23 +68,6 @@ export function absoluteLink(link?: string | null): string | null {
   return `${base}${link.startsWith('/') ? link : `/${link}`}`;
 }
 
-/** Telegram xabari matni: sarlavha + tavsif + havola */
-function buildMessage(n: NotifyInput): string {
-  const parts: string[] = [`<b>${escapeHtml(n.title)}</b>`];
-  if (n.body) parts.push(escapeHtml(n.body));
-  const url = absoluteLink(n.link);
-  // Tugma bo'lsa matn havolasi takrorlanmaydi
-  if (url && !n.buttonText) parts.push(`<a href="${escapeHtml(url)}">Ochish →</a>`);
-  return parts.join('\n\n');
-}
-
-/** Havola va tugma yozuvi bo'lsa — xabar ostidagi bitta inline tugma */
-function buildMarkup(n: NotifyInput): unknown | undefined {
-  const url = absoluteLink(n.link);
-  if (!url || !n.buttonText) return undefined;
-  return { inline_keyboard: [[{ text: n.buttonText, url }]] };
-}
-
 /**
  * Telegram Bot API orqali xabar yuboradi (HTML rejimi).
  * Token yoki chat bo'lmasa — `false`, xatolik yuz bersa ham `false` (jarayon to'xtamaydi).
@@ -218,7 +201,7 @@ export async function sendTelegramDocument(
 
 /**
  * Foydalanuvchiga bildirishnoma: bazaga yoziladi va (agar `telegram !== false`)
- * botChatId / telegramId ga Telegram xabari yuboriladi.
+ * bot kuzatuvchisi Telegram navbatidan yuboradi.
  */
 export async function notifyUser(userId: string, n: NotifyInput): Promise<void> {
   try {
@@ -226,8 +209,6 @@ export async function notifyUser(userId: string, n: NotifyInput): Promise<void> 
       where: { id: userId },
       select: {
         id: true,
-        botChatId: true,
-        telegramId: true,
         notifyDaily: true,
         notifyOrders: true,
         notifyStock: true,
@@ -249,6 +230,7 @@ export async function notifyUser(userId: string, n: NotifyInput): Promise<void> 
         userId: user.id,
         type: normalizeType(n.type),
         channel: wantsTelegram ? 'telegram' : 'app',
+        buttonText: n.buttonText ?? null,
         title: n.title.slice(0, 200),
         body: n.body ? n.body.slice(0, 2000) : null,
         link: n.link ?? null,
@@ -266,16 +248,6 @@ export async function notifyUser(userId: string, n: NotifyInput): Promise<void> 
         tag: custom.tag ?? created.id,
         type: normalizeType(n.type),
       });
-    }
-
-    if (!wantsTelegram) return;
-
-    const chatId = user.botChatId ?? user.telegramId;
-    if (!chatId) return;
-
-    const sent = await sendTelegramMessage(chatId, buildMessage(n), { markup: buildMarkup(n) });
-    if (sent) {
-      await prisma.notification.update({ where: { id: created.id }, data: { sentAt: new Date() } });
     }
   } catch (err) {
     // Bildirishnoma asosiy jarayonni hech qachon to'xtatmasligi kerak
