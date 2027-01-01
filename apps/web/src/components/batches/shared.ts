@@ -1,5 +1,9 @@
 import { registerNamespace } from '@/i18n';
 
+export function batchListKey(personal: boolean) {
+  return personal ? ['batches', 'my'] as const : ['batches'] as const;
+}
+
 /**
  * Bo'linmas bo'shliq — manbada ko'rinmas belgi turmasin, kod bilan yasaladi (vgh/format.ts dagidek).
  * Tor ustun sarlavhasi ikki qatorga bo'linganda "1" va "dona" ajralib qolmasin.
@@ -74,6 +78,7 @@ registerNamespace('batches', {
     title: 'Partiyalar',
     subtitle: 'Xitoydan olingan tovarlar tannarxi — har bir partiya alohida jadvalda',
     new: 'Yangi partiya',
+    'tab.uzum': 'UZUM uchun',
     defaultName: '{n}-partiya',
     'create.name': 'Nomi',
     'create.rate': 'Kurs: 1 ¥ necha so‘m',
@@ -291,6 +296,7 @@ registerNamespace('batches', {
     title: 'Партии',
     subtitle: 'Себестоимость товаров из Китая — каждая партия в отдельной таблице',
     new: 'Новая партия',
+    'tab.uzum': 'Для UZUM',
     defaultName: 'Партия {n}',
     'create.name': 'Название',
     'create.rate': 'Курс: 1 ¥ в сумах',
@@ -507,6 +513,7 @@ registerNamespace('batches', {
     title: 'Batches',
     subtitle: 'Landed cost of goods from China — one table per batch',
     new: 'New batch',
+    'tab.uzum': 'For UZUM',
     defaultName: 'Batch {n}',
     'create.name': 'Name',
     'create.rate': 'Rate: 1 ¥ in UZS',

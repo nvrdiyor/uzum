@@ -2201,6 +2201,8 @@ export interface BatchSummary {
    * hisoblanmaydi (2026-11-13). Eski server javobida yo'q bo'lishi mumkin — `!== false`
    */
   forUzum: boolean;
+  /** MY tabidagi shaxsiy partiya. */
+  personal: boolean;
 }
 
 /** Kargo kompaniyasi va yetkazish turi bo'yicha haqiqiy muddat */

@@ -975,6 +975,8 @@ model PurchaseBatch {
   /// partiyalar foydasida bo'lsin"). false — shaxsiy yoki boshqa joyga xarid:
   /// «Partiya foydasi»da hisoblanmaydi va Uzum sotuvlarini olmaydi
   forUzum   Boolean  @default(true)
+  /// MY — shaxsiy partiyalar. Uzum ro‘yxatida foyda hisobi alohida o‘chirilishi mumkin.
+  personal  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, Input, Modal, Segmented, toast, type T
 import { api } from '@/lib/api';
 import { useFormat, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
-import './shared';
+import { batchListKey } from './shared';
 
 /*
  * Omborda — ko'k (qoldiq/logistika), yo'lda — za'faron (kutilmoqda), keldi —
@@ -174,7 +174,7 @@ export function ShipmentModal({ batch, onClose }: { batch: BatchSummary | null; 
           {shown.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t('ship.filterEmpty')}</p>
           ) : (
-            shown.map((g) => <ShipmentEditor key={`${g.cargoName}|${g.delivery}|${g.trip}`} batchId={batch.id} shipment={g} />)
+            shown.map((g) => <ShipmentEditor key={`${g.cargoName}|${g.delivery}|${g.trip}`} batch={batch} shipment={g} />)
           )}
         </div>
       ) : null}
@@ -188,7 +188,8 @@ const todayIso = () => {
   return d.toISOString().slice(0, 10);
 };
 
-function ShipmentEditor({ batchId, shipment }: { batchId: string; shipment: BatchShipment }) {
+function ShipmentEditor({ batch, shipment }: { batch: BatchSummary; shipment: BatchShipment }) {
+  const batchId = batch.id;
   const t = useT('batches');
   const f = useFormat();
   const qc = useQueryClient();
@@ -224,7 +225,7 @@ function ShipmentEditor({ batchId, shipment }: { batchId: string; shipment: Batc
     onSuccess: (res) => {
       toast.success(t('ship.saved'));
       // Ro'yxat darhol yangilanadi — modal ichidagi holat ham shu yerdan keladi
-      qc.setQueryData<BatchListResponse>(['batches'], (prev) =>
+      qc.setQueryData<BatchListResponse>(batchListKey(batch.personal), (prev) =>
         prev
           ? {
               ...prev,

@@ -52,6 +52,7 @@ interface BatchRecord {
   rate: number;
   extra: number;
   forUzum: boolean;
+  personal: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -250,15 +251,15 @@ function batchStatus(shipments: ReadonlyArray<BatchShipment>): ShipmentStatus {
   return 'arrived';
 }
 
-/** Kompaniyaning barcha partiyalari bo'yicha jo'natmalar (kargo o'rtachasi butun tarixdan) */
-async function companyShipments(companyId: string) {
+/** Tanlangan bo‘limdagi partiyalar va kargo muddatlari */
+async function companyShipments(companyId: string, personal: boolean) {
   const [batches, ships] = await Promise.all([
     prisma.purchaseBatch.findMany({
-      where: { companyId },
+      where: { companyId, personal },
       select: { id: true, items: { select: { cargoName: true, delivery: true, trip: true, qty: true } } },
       take: MAX_BATCHES,
     }),
-    prisma.purchaseBatchShipment.findMany({ where: { batch: { companyId } } }),
+    prisma.purchaseBatchShipment.findMany({ where: { batch: { companyId, personal } } }),
   ]);
   return buildShipments(batches, ships);
 }
@@ -288,6 +289,7 @@ function toSummary(
     roadExtra: Math.round(roadExtra),
     cargoPayment: cargoPayment(totals.cargoUzs, payments, cargoPayTracked(b.createdAt), cargoPaidRows(items)),
     forUzum: b.forUzum,
+    personal: b.personal,
   };
 }
 
@@ -303,14 +305,14 @@ async function loadDetail(companyId: string, id: string): Promise<BatchDetail> {
   if (!batch) throw AppError.notFound('Partiya topilmadi');
 
   const used = await prisma.purchaseBatchItem.findMany({
-    where: { batch: { companyId }, cargoName: { not: '' } },
+    where: { batch: { companyId, personal: batch.personal }, cargoName: { not: '' } },
     distinct: ['cargoName'],
     select: { cargoName: true },
     take: MAX_CARGO_NAMES,
   });
 
   const { rows } = calcBatch(batch.rate, batch.extra, batch.items);
-  const { byBatch } = await companyShipments(companyId);
+  const { byBatch } = await companyShipments(companyId, batch.personal);
   return {
     ...toSummary(batch, batch.items, byBatch.get(batch.id) ?? [], roadOf(batch.extras), batch.payments),
     items: batch.items.map((it, i) => ({
@@ -353,8 +355,10 @@ router.get(
   '/',
   ah(async (req, res) => {
     const { company } = companyCtx(req);
+    const personal = req.query.tab === 'my';
+    const scope = { companyId: company.id, personal };
     const rows = await prisma.purchaseBatch.findMany({
-      where: { companyId: company.id },
+      where: scope,
       // Sotuvchi belgilagan tartib; teng bo'lsa (hech qachon tartiblanmagan) yangisi yuqorida
       orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
       take: MAX_BATCHES,
@@ -376,7 +380,7 @@ router.get(
         payments: { select: { amount: true } },
       },
     });
-    const ships = await prisma.purchaseBatchShipment.findMany({ where: { batch: { companyId: company.id } } });
+    const ships = await prisma.purchaseBatchShipment.findMany({ where: { batch: scope } });
     const { byBatch, stats } = buildShipments(rows, ships);
     const items = rows.map((b) => toSummary(b, b.items, byBatch.get(b.id) ?? [], roadOf(b.extras), b.payments));
 
@@ -429,9 +433,19 @@ router.post(
 
     const rate = body.rate ?? Math.round((await getRate('CNY')).rate * 100) / 100;
     // Yangi partiya ro'yxat tepasida chiqadi — qo'lda tartiblangan bo'lsa ham
-    const top = await prisma.purchaseBatch.aggregate({ _min: { position: true }, where: { companyId: company.id } });
+    const top = await prisma.purchaseBatch.aggregate({
+      _min: { position: true },
+      where: { companyId: company.id, personal: body.personal },
+    });
     const created = await prisma.purchaseBatch.create({
-      data: { companyId: company.id, name: body.name, rate, position: (top._min.position ?? 0) - 1 },
+      data: {
+        companyId: company.id,
+        name: body.name,
+        rate,
+        personal: body.personal,
+        forUzum: !body.personal,
+        position: (top._min.position ?? 0) - 1,
+      },
     });
 
     invalidateBatchProfit(company.id);
@@ -510,10 +524,10 @@ router.put(
   requireRole('owner', 'manager'),
   ah(async (req, res) => {
     const { company } = companyCtx(req);
-    const { ids } = batchOrderSchema.parse(req.body ?? {});
+    const { ids, personal } = batchOrderSchema.parse(req.body ?? {});
 
     const own = await prisma.purchaseBatch.findMany({
-      where: { companyId: company.id },
+      where: { companyId: company.id, personal },
       orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
       select: { id: true, updatedAt: true },
     });
@@ -531,7 +545,7 @@ router.put(
       const written = await prisma.$transaction(
         pending.map((p) =>
           prisma.purchaseBatch.updateMany({
-            where: { id: p.id, companyId: company.id, updatedAt: p.version },
+            where: { id: p.id, companyId: company.id, personal, updatedAt: p.version },
             data: { position: p.position, updatedAt: p.version },
           }),
         ),
@@ -540,7 +554,7 @@ router.put(
       if (missed.length === 0) break;
       // Shu orada saqlanganlari — yangi versiyasi bilan qayta; o'chirilgani tushib qoladi
       const fresh = await prisma.purchaseBatch.findMany({
-        where: { companyId: company.id, id: { in: missed.map((p) => p.id) } },
+        where: { companyId: company.id, personal, id: { in: missed.map((p) => p.id) } },
         select: { id: true, updatedAt: true },
       });
       const latest = new Map(fresh.map((b) => [b.id, b.updatedAt]));
@@ -673,7 +687,7 @@ router.put(
     const id = String(req.params.id);
     const body = batchShipmentSchema.parse(req.body ?? {});
 
-    const batch = await prisma.purchaseBatch.findFirst({ where: { id, companyId: company.id }, select: { id: true } });
+    const batch = await prisma.purchaseBatch.findFirst({ where: { id, companyId: company.id }, select: { personal: true } });
     if (!batch) throw AppError.notFound('Partiya topilmadi');
 
     const now = today();
@@ -705,7 +719,7 @@ router.put(
     const batchIds = new Set<string>([id]);
     if (tripKeyOf(body.trip)) {
       const same = await prisma.purchaseBatchItem.findMany({
-        where: { batch: { companyId: company.id }, delivery: body.delivery, trip: { not: '' } },
+        where: { batch: { companyId: company.id, personal: batch.personal }, delivery: body.delivery, trip: { not: '' } },
         select: { batchId: true, cargoName: true, trip: true },
       });
       for (const it of same) if (shipKeyOf(it.cargoName, it.trip) === cargoKey) batchIds.add(it.batchId);
@@ -722,7 +736,7 @@ router.put(
     );
 
     invalidateBatchProfit(company.id);
-    const { byBatch, stats } = await companyShipments(company.id);
+    const { byBatch, stats } = await companyShipments(company.id, batch.personal);
     const shipments = byBatch.get(id) ?? [];
     res.json({ shipments, status: batchStatus(shipments), cargoStats: stats });
   }),
@@ -752,10 +766,11 @@ router.put(
      */
     let written = false;
     for (let attempt = 0; attempt < 3 && !written; attempt += 1) {
-      const batch = await prisma.purchaseBatch.findFirst({ where: { id, companyId: company.id }, select: { updatedAt: true } });
+      const batch = await prisma.purchaseBatch.findFirst({ where: { id, companyId: company.id }, select: { updatedAt: true, personal: true } });
       if (!batch) throw AppError.notFound('Partiya topilmadi');
+      if (batch.personal) throw AppError.badRequest('MY partiyasi Uzum foydasi hisobiga kirmaydi');
       const r = await prisma.purchaseBatch.updateMany({
-        where: { id, companyId: company.id, updatedAt: batch.updatedAt },
+        where: { id, companyId: company.id, personal: false, updatedAt: batch.updatedAt },
         data: { forUzum, updatedAt: batch.updatedAt },
       });
       written = r.count === 1;

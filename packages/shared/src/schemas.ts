@@ -207,6 +207,7 @@ export const pushUnsubscribeSchema = z.object({
 });
 
 export const batchCreateSchema = z.object({
+  personal: z.boolean().default(false),
   name: z.string().trim().min(1).max(80),
   /** Berilmasa — Markaziy bank kursi */
   rate: z.coerce.number().positive().max(1_000_000).optional(),
@@ -247,6 +248,7 @@ export const batchPaymentSchema = z.object({
 
 /** Partiyalar ro'yxatining yangi tartibi — yuqoridan pastga id'lar */
 export const batchOrderSchema = z.object({
+  personal: z.boolean().default(false),
   ids: z.array(z.string().min(1).max(64)).min(1).max(500),
 });
 

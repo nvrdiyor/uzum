@@ -1216,7 +1216,8 @@ function BatchDetail({ id }: { id: string }) {
   const notFound = isError && error instanceof ApiError && error.status === 404;
   const readonly = !canEdit;
   // Uzum uchunmi — server javobidan (jadval qoralamasida emas: belgi alohida saqlanadi); eski javobda yo'q — ha
-  const forUzum = data?.forUzum !== false;
+  const personal = data?.personal === true;
+  const forUzum = !personal && data?.forUzum !== false;
   const filledExtras = draft?.extras.filter((e) => !isBlankExtra(e)) ?? [];
   // Cargo puli to'langan deb belgilangan tovarlar (bo'sh qatorlar hisobga olinmaydi, ularning cargosi 0)
   const paidCount = draft?.rows.filter((r) => !isBlank(r) && r.cargoPaid).length ?? 0;
@@ -1234,9 +1235,9 @@ function BatchDetail({ id }: { id: string }) {
   );
 
   const back = (
-    <Link to="/batches" className="focusable mb-3 inline-flex items-center gap-1.5 rounded-lg text-sm text-muted hover:text-ink">
+    <Link to={personal ? '/batches?tab=my' : '/batches'} className="focusable mb-3 inline-flex items-center gap-1.5 rounded-lg text-sm text-muted hover:text-ink">
       <ArrowLeft className="h-4 w-4" />
-      {t('back')}
+      {personal ? 'MY' : t('back')}
     </Link>
   );
 
@@ -1316,7 +1317,9 @@ function BatchDetail({ id }: { id: string }) {
                 />
               </label>
               {/* Uzum uchunmi — jadval saqlanishidan alohida, darhol yoziladi */}
-              <ForUzumToggle id={draft.id} name={draft.name} forUzum={forUzum} canEdit={canEdit} withHint className="mt-2" />
+              {!personal && (
+                <ForUzumToggle id={draft.id} name={draft.name} forUzum={forUzum} canEdit={canEdit} withHint className="mt-2" />
+              )}
             </div>
             <div className="min-w-0">
               <span className="label">{t('f.rate')}</span>
@@ -1488,9 +1491,9 @@ function BatchDetail({ id }: { id: string }) {
             {/* Partiya qayerda va sof foyda — bitta qator; batafsili «Partiya foydasi» sahifasida */}
             {forUzum ? (
               <ProfitLink batchId={draft.id} pending={saveState === 'pending' || saveState === 'saving'} />
-            ) : (
+            ) : !personal ? (
               <p className="mt-6 border-t border-line pt-4 text-sm text-muted">{t('uzum.offNote')}</p>
-            )}
+            ) : null}
           </Card>
 
           {/* ── Jadval ── */}

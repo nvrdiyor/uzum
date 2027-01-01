@@ -136,7 +136,7 @@ export interface BatchProfitBook {
 export async function loadBatchProfit(companyId: string, now: Date = new Date()): Promise<BatchProfitBook> {
   const [batchRecs, ships, storeIds, taxRate, stores, account] = await Promise.all([
     prisma.purchaseBatch.findMany({
-      where: { companyId },
+      where: { companyId, personal: false },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: MAX_BATCHES,
       select: {
@@ -173,7 +173,7 @@ export async function loadBatchProfit(companyId: string, now: Date = new Date())
   // ── Qatorlar: tannarx, jo'natma holati, bog'lanish ──
   const shipOf = new Map(ships.map((sh) => [`${sh.batchId}|${sh.cargoKey}|${sh.delivery}`, sh]));
   /*
-   * Bog'lanish HAMMA partiyalar bo'yicha (2026-11-13): «Uzum uchun emas» deb belgilangan partiyaning
+   * Bog'lanish Uzum bo‘limidagi barcha partiyalar bo'yicha (2026-11-13): «Uzum uchun emas» deb belgilangan partiyaning
    * bog'langan qatori boshqa partiyadagi xuddi shu nomli qatorga bog'lanish berishda davom etadi —
    * bitta partiyaning belgisi boshqa partiya raqamlarini o'zgartirmasin. Hisobga (qatorlar, lotlar,
    * ta'minlash, FIFO) esa faqat «Uzum uchun» partiyalar kiradi.
@@ -1368,7 +1368,7 @@ export async function searchBatchSkus(companyId: string, q: string, take: number
       },
     }),
     prisma.store.findMany({ where: { companyId }, select: { id: true, title: true } }),
-    prisma.purchaseBatchItem.findMany({ where: { batch: { companyId }, skuCodes: { not: '' } }, select: { skuCodes: true } }),
+    prisma.purchaseBatchItem.findMany({ where: { batch: { companyId, personal: false }, skuCodes: { not: '' } }, select: { skuCodes: true } }),
   ]);
   const storeTitle = new Map(stores.map((s) => [s.id, s.title]));
   const linkedRows = new Map<string, number>();

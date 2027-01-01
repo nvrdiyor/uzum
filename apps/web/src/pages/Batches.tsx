@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Boxes, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Coins, GripVertical, Plus, Trash2, Truck, Warehouse, Wallet } from '@/components/icons';
 import type { BatchDetail, BatchListResponse, BatchRate, BatchSummary, CargoPayment, ShipmentStatus } from '@savdoiq/shared';
@@ -22,7 +22,7 @@ import {
   StatGrid,
   toast,
 } from '@/components/ui';
-import { parseAmount } from '@/components/batches/shared';
+import { batchListKey, parseAmount } from '@/components/batches/shared';
 import { BatchEtaCell, BatchStatusCell, CargoStatsCard, ShipmentModal } from '@/components/batches/shipments';
 // "Partiya foydasi" tugmasi matni (sahifaning o'zi — pages/BatchProfit.tsx)
 import '@/components/batches/texts-profit-page';
@@ -32,7 +32,24 @@ import { dropLine, useDragReorder } from '@/hooks/useDragReorder';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useCanOpen } from '@/lib/view';
 
-function CreateModal({ open, onClose: close, nextNo }: { open: boolean; onClose: () => void; nextNo: number }) {
+type BatchTab = 'uzum' | 'my';
+
+// An imported, unnumbered batch such as FOR MY keeps its name and does not use number 1.
+function nextPersonalNumber(rows: BatchSummary[]) {
+  let highest = 0;
+  for (const row of rows) {
+    const match = /^(?:(\d+)\s*-\s*partiya|(?:партия|batch)\s+(\d+))$/iu.exec(row.name.trim());
+    if (match) highest = Math.max(highest, Number(match[1] ?? match[2]));
+  }
+  return highest + 1;
+}
+
+function CreateModal({ open, onClose: close, nextNo, personal }: {
+  open: boolean;
+  onClose: () => void;
+  nextNo: number;
+  personal: boolean;
+}) {
   const t = useT('batches');
   const tc = useT('common');
   const f = useFormat();
@@ -57,7 +74,7 @@ function CreateModal({ open, onClose: close, nextNo }: { open: boolean; onClose:
   });
 
   const create = useMutation({
-    mutationFn: (body: { name: string; rate?: number }) => api.post<BatchDetail>('/batches', body),
+    mutationFn: (body: { name: string; rate?: number }) => api.post<BatchDetail>('/batches', { ...body, personal }),
     onSuccess: (detail) => {
       qc.setQueryData(['batch', detail.id], detail);
       void qc.invalidateQueries({ queryKey: ['batches'] });
@@ -83,7 +100,7 @@ function CreateModal({ open, onClose: close, nextNo }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={onClose}
-      title={t('new')}
+      title={personal ? t('new') + ' · MY' : t('new')}
       size="sm"
       footer={
         <div className="flex justify-end gap-2">
@@ -164,6 +181,20 @@ function DeleteModal({ batch, onClose }: { batch: BatchSummary | null; onClose: 
 }
 
 export default function Batches() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'my' ? 'my' : 'uzum';
+  const selectTab = (value: BatchTab) => {
+    const next = new URLSearchParams(params);
+    if (value === 'my') next.set('tab', 'my');
+    else next.delete('tab');
+    setParams(next, { replace: true });
+  };
+  return <BatchList key={tab} tab={tab} onTabChange={selectTab} />;
+}
+
+function BatchList({ tab, onTabChange }: { tab: BatchTab; onTabChange: (tab: BatchTab) => void }) {
+  const personal = tab === 'my';
+  const listKey = batchListKey(personal);
   const t = useT('batches');
   const f = useFormat();
   const navigate = useNavigate();
@@ -178,8 +209,8 @@ export default function Batches() {
   const [shipId, setShipId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['batches'],
-    queryFn: () => api.get<BatchListResponse>('/batches'),
+    queryKey: listKey,
+    queryFn: () => api.get<BatchListResponse>('/batches', { tab }),
   });
 
   const rows = data?.items ?? [];
@@ -230,19 +261,19 @@ export default function Batches() {
    */
   const qc = useQueryClient();
   const reorder = useMutation({
-    mutationFn: (ids: string[]) => api.put<unknown>('/batches/order', { ids }),
+    mutationFn: (ids: string[]) => api.put<unknown>('/batches/order', { ids, personal }),
     onMutate: async (ids) => {
-      await qc.cancelQueries({ queryKey: ['batches'] });
-      const prev = qc.getQueryData<BatchListResponse>(['batches']);
+      await qc.cancelQueries({ queryKey: listKey, exact: true });
+      const prev = qc.getQueryData<BatchListResponse>(listKey);
       if (prev) {
         const byId = new Map(prev.items.map((b) => [b.id, b]));
         const items = ids.map((id) => byId.get(id)).filter((b): b is BatchSummary => Boolean(b));
-        qc.setQueryData<BatchListResponse>(['batches'], { ...prev, items });
+        qc.setQueryData<BatchListResponse>(listKey, { ...prev, items });
       }
       return { prev };
     },
     onError: (err, _ids, ctx) => {
-      if (ctx?.prev) qc.setQueryData(['batches'], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(listKey, ctx.prev);
       toast.error(t('order.error'), err instanceof ApiError ? err.message : undefined);
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['batches'] }),
@@ -267,7 +298,7 @@ export default function Batches() {
           rows.length > 0 ? (
             <>
               {/* Foyda — alohida sahifada (egasi, 2026-11-12: "partiyalar foydasi juda chalkash"); a'zoga yopiq bo'lsa tugma yo'q */}
-              {canOpen('/batch-profit') ? (
+              {!personal && canOpen('/batch-profit') ? (
                 <Button variant="outline" icon={<Coins className="h-4 w-4" />} onClick={() => navigate('/batch-profit')}>
                   {t('pp.title')}
                 </Button>
@@ -280,7 +311,16 @@ export default function Batches() {
             </>
           ) : undefined
         }
-      />
+      >
+        <Segmented<BatchTab>
+          value={tab}
+          onChange={onTabChange}
+          options={[
+            { value: 'uzum', label: t('tab.uzum') },
+            { value: 'my', label: 'MY' },
+          ]}
+        />
+      </PageHeader>
 
       <PlanGate feature="cost_price">
         {rows.length > 0 && data ? (
@@ -397,7 +437,9 @@ export default function Batches() {
                           {f.date(b.createdAt)} · 1 ¥ = {f.num(b.rate, 2)}
                         </p>
                         {/* Uzum uchunmi — belgilangani «Partiya foydasi»da hisoblanadi */}
-                        <ForUzumToggle id={b.id} name={b.name} forUzum={b.forUzum !== false} canEdit={canEdit} className="mt-1.5" />
+                        {!personal && (
+                          <ForUzumToggle id={b.id} name={b.name} forUzum={b.forUzum !== false} canEdit={canEdit} className="mt-1.5" />
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <p className="tnum whitespace-nowrap text-right font-bold text-ink" title={t('col.totalHint')}>
@@ -543,7 +585,9 @@ export default function Batches() {
                           {f.date(b.createdAt)} · 1 ¥ = {f.num(b.rate, 2)}
                         </p>
                         {/* Uzum uchunmi — belgilangani «Partiya foydasi»da hisoblanadi */}
-                        <ForUzumToggle id={b.id} name={b.name} forUzum={b.forUzum !== false} canEdit={canEdit} className="mt-1.5" />
+                        {!personal && (
+                          <ForUzumToggle id={b.id} name={b.name} forUzum={b.forUzum !== false} canEdit={canEdit} className="mt-1.5" />
+                        )}
                       </td>
                       <td className="px-4 py-3.5 align-middle">
                         {/* Bosilganda jo'natmalar oynasi ochiladi; ko'rish huquqi bo'lsa ham holat ko'rinadi */}
@@ -640,7 +684,12 @@ export default function Batches() {
         ) : null}
       </PlanGate>
 
-      <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} nextNo={rows.length + 1} />
+      <CreateModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        personal={personal}
+        nextNo={personal ? nextPersonalNumber(rows) : rows.length + 1}
+      />
       <DeleteModal batch={toDelete} onClose={() => setToDelete(null)} />
       <ShipmentModal batch={shipFor} onClose={() => setShipId(null)} />
     </>
