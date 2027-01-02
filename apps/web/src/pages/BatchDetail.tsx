@@ -1543,7 +1543,7 @@ function BatchDetail({ id }: { id: string }) {
                   <col className="w-[92px]" />
                   <col className="w-[80px]" />
                   <col className="w-[124px]" />
-                  <col className="w-20" />
+                  <col className={canEdit ? 'w-12' : 'w-0'} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -1607,7 +1607,7 @@ function BatchDetail({ id }: { id: string }) {
                         <span className="text-right">{t('th.unitFull')}</span>
                       </span>
                     </th>
-                    <th className={thTight} />
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -1895,10 +1895,10 @@ function BatchDetail({ id }: { id: string }) {
                             </span>
                           </span>
                         </td>
-                        <td className="px-1 text-center">
+                        <td className="p-0">
                           {canEdit ? (
-                            // Sensorli ekranda hover yo'q — tugmalar doim ko'rinadi (sudrash u yerda ishlamaydi)
-                            <span className="flex items-center justify-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                            // Surish tugmalari ustma-ust turadi, bo‘shagan joy «Nomi»ga o‘tadi.
+                            <span className="grid grid-cols-2 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                               <button
                                 type="button"
                                 title={t('row.moveUp')}
@@ -1924,7 +1924,7 @@ function BatchDetail({ id }: { id: string }) {
                                 title={t('row.delete')}
                                 aria-label={t('row.delete')}
                                 onClick={() => removeRow(r.key)}
-                                className="focusable rounded-md p-1 text-muted hover:text-danger"
+                                className="focusable col-start-2 row-span-2 row-start-1 rounded-md p-1 text-muted hover:text-danger"
                               >
                                 <X className="h-4 w-4" />
                               </button>
