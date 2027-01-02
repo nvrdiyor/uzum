@@ -2044,6 +2044,8 @@ export type BatchDelivery = 'avia' | 'avto';
 /** Sotuvchi kiritadigan maydonlar — qolgani hisoblanadi */
 export interface BatchItemInput {
   name: string;
+  /** Xarid platformasi, tanlanmagan bo‘lsa bo‘sh satr. */
+  platform: string;
   trackCode: string;
   /** Nechta dona; 0 — kiritilmagan */
   qty: number;
@@ -2227,6 +2229,8 @@ export interface BatchDetail extends BatchSummary {
   extras: BatchExtraInput[];
   /** Kompaniyaning boshqa partiyalarida ishlatilgan kargo nomlari — tanlash uchun */
   cargoNames: string[];
+  /** Kompaniyaning qo‘shimcha xarid platformalari. */
+  platformNames: string[];
   /** Cargo to'lovlari, yozilgan tartibda */
   payments: BatchPaymentInput[];
 }

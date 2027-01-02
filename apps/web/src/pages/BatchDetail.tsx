@@ -37,6 +37,9 @@ import {
   BATCH_MAX_EXTRAS,
   BATCH_MAX_ITEMS,
   BATCH_MAX_PAYMENTS,
+  BATCH_PLATFORMS,
+  BATCH_PLATFORM_MAX_LENGTH,
+  normalizeBatchPlatform,
   calcBatch,
   cargoKey,
   cargoPaidRows,
@@ -106,6 +109,7 @@ const UNDO_MS = 5_000;
 
 const SAVE_DELAY_MS = 700;
 const NEW_CARGO = '__new__';
+const NEW_PLATFORM = '\u0001'; // Boshqaruv belgisi platforma nomi bo‘la olmaydi.
 const DELIVERIES: BatchDelivery[] = ['avia', 'avto'];
 /** Bo'linmas bo'shliq — manbada ko'rinmas belgi turmasin, kod bilan yasaladi (vgh/format.ts dagidek) */
 const NBSP = String.fromCharCode(0xa0);
@@ -119,6 +123,7 @@ function blankRow(prev?: Row): Row {
     key: newKey(),
     name: '',
     trackCode: '',
+    platform: '',
     qty: 0,
     priceCny: 0,
     cargoName: prev?.cargoName ?? '',
@@ -156,6 +161,7 @@ const blankPayment = (amount = 0, note = '', cargoName = ''): PaymentRow => ({
 const isBlank = (r: Row) =>
   !r.name.trim() &&
   !r.trackCode.trim() &&
+  !r.platform &&
   !r.qty &&
   !r.priceCny &&
   !r.weightKg &&
@@ -163,10 +169,11 @@ const isBlank = (r: Row) =>
   !(r.skuCodes && r.skuCodes.length);
 
 function toDraft(d: BatchDetailData): Draft {
-  const rows = d.items.map(({ id, name, trackCode, qty, priceCny, cargoName, delivery, trip, weightKg, cargoCost, extraExcluded, cargoPaid, skuCodes }) => ({
+  const rows = d.items.map(({ id, name, trackCode, platform, qty, priceCny, cargoName, delivery, trip, weightKg, cargoCost, extraExcluded, cargoPaid, skuCodes }) => ({
     key: id,
     name,
     trackCode,
+    platform: platform ?? '',
     qty,
     priceCny,
     cargoName,
@@ -766,11 +773,13 @@ function PaymentsModal({
   );
 }
 
-function NewCargoModal({
+function NewOptionModal({
+  kind,
   open,
   onClose,
   onAdd,
 }: {
+  kind: 'platform' | 'cargo';
   open: boolean;
   onClose: () => void;
   onAdd: (name: string) => void;
@@ -779,6 +788,7 @@ function NewCargoModal({
   const tc = useT('common');
   const [name, setName] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const platform = kind === 'platform';
 
   // Ro'yxat yopilgach brauzer fokusni <select>ga qaytaradi va autoFocus'ni
   // bosib ketadi — shunda yozilgan matn jadvaldagi katakka tushardi
@@ -794,7 +804,7 @@ function NewCargoModal({
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const v = name.trim();
+    const v = platform ? normalizeBatchPlatform(name) : name.trim();
     if (!v) return;
     onAdd(v);
     setName('');
@@ -804,7 +814,7 @@ function NewCargoModal({
     <Modal
       open={open}
       onClose={close}
-      title={t('cargo.newTitle')}
+      title={t(platform ? 'platform.newTitle' : 'cargo.newTitle')}
       description={t('cargo.newHint')}
       size="sm"
       footer={
@@ -812,19 +822,20 @@ function NewCargoModal({
           <Button variant="ghost" onClick={close}>
             {tc('btn.cancel')}
           </Button>
-          <Button type="submit" form="cargo-new" disabled={!name.trim()}>
+          <Button type="submit" form="batch-option-new" disabled={!name.trim()}>
             {t('cargo.add')}
           </Button>
         </div>
       }
     >
-      <form id="cargo-new" onSubmit={submit}>
+      <form id="batch-option-new" onSubmit={submit}>
         <Input
           ref={inputRef}
           autoFocus
           value={name}
-          maxLength={60}
-          placeholder="TEZ-TEZ"
+          maxLength={platform ? BATCH_PLATFORM_MAX_LENGTH : 60}
+          aria-label={t(platform ? 'th.platform' : 'th.cargoName')}
+          placeholder={platform ? 'AliExpress' : 'TEZ-TEZ'}
           onChange={(e) => setName(e.target.value)}
         />
       </form>
@@ -910,7 +921,7 @@ function BatchDetail({ id }: { id: string }) {
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [addedCargo, setAddedCargo] = useState<string[]>([]);
-  const [cargoFor, setCargoFor] = useState<string | null>(null);
+  const [newOption, setNewOption] = useState<{ kind: 'cargo' | 'platform'; key: string } | null>(null);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -1206,6 +1217,16 @@ function BatchDetail({ id }: { id: string }) {
   const allExcluded = filledCount > 0 && excludedCount === filledCount;
   // Xarajat bo'linadigan qatorlardagi dona: chiqarilganlarniki o'rtachaga kirmaydi
   const takenQty = draft?.rows.reduce((a, r) => a + (r.extraExcluded ? 0 : Math.max(0, Math.floor(r.qty || 0))), 0) ?? 0;
+
+  const platformOptions = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const name of [...BATCH_PLATFORMS, ...(data?.platformNames ?? [])]) names.set(name.toLowerCase(), name);
+    // Yangi platformani avtomatik saqlash tugashidan oldin ham boshqa qatorda tanlash mumkin.
+    draft?.rows.forEach(({ platform }) => {
+      if (platform && !names.has(platform.toLowerCase())) names.set(platform.toLowerCase(), platform);
+    });
+    return names;
+  }, [data?.platformNames, draft]);
 
   const cargoOptions = useMemo(() => {
     const set = new Set<string>([...(data?.cargoNames ?? []), ...addedCargo]);
@@ -1504,15 +1525,16 @@ function BatchDetail({ id }: { id: string }) {
                 4 xonali reys va "123,45" kg sig'adi; Nomi qolgan joyni oladi. Jami qatoridagi katta
                 summa sig'masa, o'sha ustun o'zi kengayadi (whitespace-nowrap) — joyni Nomi beradi.
               */}
-              <table ref={tableRef} className="w-full min-w-[1460px] border-collapse text-sm">
+              <table ref={tableRef} className="w-full min-w-[1550px] border-collapse text-sm">
                 <colgroup>
-                  <col className="w-10" />
+                  <col className="w-9" />
                   <col />
-                  <col className="w-[100px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[92px]" />
                   <col className="w-[60px]" />
                   <col className="w-[80px]" />
                   <col className="w-[92px]" />
-                  <col className="w-[136px]" />
+                  <col className="w-[124px]" />
                   <col className="w-[128px]" />
                   <col className="w-[56px]" />
                   <col className="w-[70px]" />
@@ -1527,6 +1549,7 @@ function BatchDetail({ id }: { id: string }) {
                   <tr>
                     <th className={cn(thTight, 'text-center')}>{t('th.no')}</th>
                     <th className={cn(thWide, 'text-left')}>{t('th.name')}</th>
+                    <th className={cn(thTight, 'text-left')}>{t('th.platform')}</th>
                     <th className={cn(thWide, 'text-left')}>{t('th.track')}</th>
                     <th className={cn(thTight, 'text-right')}>{t('th.qty')}</th>
                     <th className={cn(thTight, 'text-right')} title={t('th.cnyHint')}>
@@ -1616,7 +1639,7 @@ function BatchDetail({ id }: { id: string }) {
                             <span className="tnum">{i + 1}</span>
                           )}
                         </td>
-                        <td className={EDITABLE_TD}>
+                        <td className={cn(EDITABLE_TD, 'relative')}>
                           <input
                             data-cell={`${i}:name`}
                             value={r.name}
@@ -1626,8 +1649,52 @@ function BatchDetail({ id }: { id: string }) {
                             title={r.name || undefined}
                             onChange={(e) => patchRow(r.key, { name: e.target.value })}
                             onKeyDown={onCellKey(i, 'name')}
-                            className={cn(CELL_INPUT, 'font-semibold')}
+                            className={cn(CELL_INPUT_TIGHT, 'peer font-semibold', r.name && '[&:not(:focus)]:text-transparent')}
                           />
+                          {/* Torroq nom ustunida ikki qator ko‘rinadi. Tahrirlashda oddiy input ishlaydi. */}
+                          {r.name && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-x-2 top-1/2 line-clamp-2 -translate-y-1/2 whitespace-normal break-words text-sm font-semibold leading-[18px] text-ink peer-focus:hidden"
+                            >
+                              {r.name}
+                            </span>
+                          )}
+                        </td>
+                        <td className={cn(EDITABLE_TD, 'relative')}>
+                          <select
+                            data-cell={`${i}:platform`}
+                            aria-label={`${t('th.platform')} · ${r.name || i + 1}`}
+                            value={platformOptions.get(r.platform.toLowerCase()) ?? ''}
+                            title={r.platform || undefined}
+                            disabled={readonly}
+                            onChange={(e) => {
+                              if (e.target.value === NEW_PLATFORM) setNewOption({ kind: 'platform', key: r.key });
+                              else patchRow(r.key, { platform: e.target.value });
+                            }}
+                            onKeyDown={onCellKey(i, 'platform')}
+                            className={cn(CELL_INPUT_TIGHT, 'cursor-pointer appearance-none truncate text-xs',
+                              canEdit ? 'pr-12' : 'pr-6', !r.platform && 'text-muted')}
+                          >
+                            <option value="">{t('cargo.pick')}</option>
+                            {Array.from(platformOptions.values(), (name) => (
+                              <option key={name} value={name}>{name}</option>
+                            ))}
+                            {canEdit && <option value={NEW_PLATFORM}>+ {t('platform.newTitle')}…</option>}
+                          </select>
+                          <ChevronDown className={cn('pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted',
+                            canEdit ? 'right-8' : 'right-2')} />
+                          {canEdit && (
+                            <button
+                              type="button"
+                              title={t('platform.newTitle')}
+                              aria-label={`${t('platform.newTitle')} · ${r.name || i + 1}`}
+                              className="focusable absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-brand-ink hover:bg-brand/15"
+                              onClick={() => setNewOption({ kind: 'platform', key: r.key })}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          )}
                         </td>
                         <td className={EDITABLE_TD}>
                           <input
@@ -1674,7 +1741,7 @@ function BatchDetail({ id }: { id: string }) {
                             title={r.cargoName || undefined}
                             disabled={readonly}
                             onChange={(e) => {
-                              if (e.target.value === NEW_CARGO) setCargoFor(r.key);
+                              if (e.target.value === NEW_CARGO) setNewOption({ kind: 'cargo', key: r.key });
                               else patchRow(r.key, { cargoName: e.target.value });
                             }}
                             onKeyDown={onCellKey(i, 'cargoName')}
@@ -1871,7 +1938,7 @@ function BatchDetail({ id }: { id: string }) {
                 <tfoot>
                   <tr className="whitespace-nowrap bg-surface-2/70 font-bold text-ink">
                     <td />
-                    <td className="px-3 py-3" colSpan={2}>
+                    <td className="px-3 py-3" colSpan={3}>
                       {t('total')}
                     </td>
                     <td className="tnum px-2 py-3 text-right">{calc.totals.qty ? f.num(calc.totals.qty) : ''}</td>
@@ -1984,13 +2051,20 @@ function BatchDetail({ id }: { id: string }) {
         onChange={setPayments}
       />
 
-      <NewCargoModal
-        open={cargoFor !== null}
-        onClose={() => setCargoFor(null)}
+      <NewOptionModal
+        kind={newOption?.kind ?? 'cargo'}
+        open={newOption !== null}
+        onClose={() => setNewOption(null)}
         onAdd={(name) => {
-          setAddedCargo((list) => (list.includes(name) ? list : [...list, name]));
-          if (cargoFor) patchRow(cargoFor, { cargoName: name });
-          setCargoFor(null);
+          if (!newOption) return;
+          if (newOption.kind === 'platform') {
+            const platform = platformOptions.get(name.toLowerCase()) ?? name;
+            patchRow(newOption.key, { platform });
+          } else {
+            setAddedCargo((list) => (list.includes(name) ? list : [...list, name]));
+            patchRow(newOption.key, { cargoName: name });
+          }
+          setNewOption(null);
         }}
       />
     </>

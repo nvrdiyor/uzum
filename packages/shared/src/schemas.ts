@@ -143,7 +143,13 @@ export const BATCH_MAX_SKU_CODES = 50;
 /** Bitta SKU kodining uzunligi */
 export const BATCH_SKU_CODE_MAX = 100;
 
+export const BATCH_PLATFORMS = ['PDD', '1688', 'Taobao'] as const;
+export const BATCH_PLATFORM_MAX_LENGTH = 60;
+export const normalizeBatchPlatform = (name: string) => name.trim().replace(/\s+/g, ' ');
+
 export const batchItemSchema = z.object({
+  // undefined — eski ilova, bo‘sh satr — sotuvchi tanlovni tozalagan.
+  platform: z.string().max(BATCH_PLATFORM_MAX_LENGTH).regex(/^[^\x00-\x1f\x7f]*$/).transform(normalizeBatchPlatform).optional(),
   name: z.string().trim().max(200).default(''),
   trackCode: z.string().trim().max(64).default(''),
   qty: z.coerce.number().int().min(0).max(10_000_000).default(0),

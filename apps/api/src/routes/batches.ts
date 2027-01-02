@@ -9,6 +9,7 @@
 import { Router } from 'express';
 import { prisma } from '@savdoiq/db';
 import {
+  BATCH_PLATFORMS,
   batchCreateSchema,
   batchExtraKind,
   batchOrderSchema,
@@ -304,12 +305,15 @@ async function loadDetail(companyId: string, id: string): Promise<BatchDetail> {
   });
   if (!batch) throw AppError.notFound('Partiya topilmadi');
 
-  const used = await prisma.purchaseBatchItem.findMany({
-    where: { batch: { companyId, personal: batch.personal }, cargoName: { not: '' } },
-    distinct: ['cargoName'],
-    select: { cargoName: true },
-    take: MAX_CARGO_NAMES,
-  });
+  const [used, platforms] = await Promise.all([
+    prisma.purchaseBatchItem.findMany({
+      where: { batch: { companyId, personal: batch.personal }, cargoName: { not: '' } },
+      distinct: ['cargoName'],
+      select: { cargoName: true },
+      take: MAX_CARGO_NAMES,
+    }),
+    prisma.purchasePlatform.findMany({ where: { companyId }, select: { name: true }, orderBy: { nameKey: 'asc' } }),
+  ]);
 
   const { rows } = calcBatch(batch.rate, batch.extra, batch.items);
   const { byBatch } = await companyShipments(companyId, batch.personal);
@@ -319,6 +323,7 @@ async function loadDetail(companyId: string, id: string): Promise<BatchDetail> {
       id: it.id,
       name: it.name,
       trackCode: it.trackCode,
+      platform: it.platform,
       qty: it.qty,
       priceCny: it.priceCny,
       cargoName: it.cargoName,
@@ -337,6 +342,7 @@ async function loadDetail(companyId: string, id: string): Promise<BatchDetail> {
     })),
     extras: batch.extras.map((e) => ({ name: e.name, amount: e.amount, kind: batchExtraKind(e) })),
     payments: batch.payments.map((p) => ({ date: isoDay(p.paidOn), amount: p.amount, cargoName: p.cargoName, note: p.note })),
+    platformNames: platforms.map((p) => p.name),
     cargoNames: used.map((u) => u.cargoName).sort((a, b) => a.localeCompare(b)),
   };
 }
@@ -597,8 +603,8 @@ router.put(
       if (updated.count === 0) throw AppError.conflict(STALE_BATCH);
 
       /*
-       * Eski sahifa versiyasi yangi maydonlarni ("cargo to'langan" belgisi, Uzum
-       * tovariga bog'lanish) bilmaydi va yubormaydi — u saqlaganda ular o'chib
+       * Eski sahifa versiyasi yangi maydonlarni (platforma, cargo to‘lovi, Uzum
+       * tovariga bog‘lanish) yubormaydi — u saqlaganda ular o‘chib
        * ketmasin: nomi va trek kodi bir xil qatordan olinadi (qatorlar ko'chirilgan
        * bo'lsa ham). Har maydon alohida tekshiriladi: sahifa birini bilib,
        * ikkinchisini bilmasligi mumkin.
@@ -606,14 +612,38 @@ router.put(
       const rowKey = (it: { name: string; trackCode: string }) => JSON.stringify([it.name, it.trackCode]);
       const keepPaid = body.items.length > 0 && body.items.every((it) => it.cargoPaid === undefined);
       const keepCodes = body.items.length > 0 && body.items.every((it) => it.skuCodes === undefined);
-      const carried = new Map<string, { cargoPaid: boolean; skuCodes: string }[]>();
-      if (keepPaid || keepCodes) {
+      const carryRows = keepPaid || keepCodes || body.items.some((it) => it.platform === undefined);
+      const carried = new Map<string, { platform: string; cargoPaid: boolean; skuCodes: string }[]>();
+      if (carryRows) {
         const prev = await tx.purchaseBatchItem.findMany({
           where: { batchId: id },
           orderBy: { position: 'asc' },
-          select: { name: true, trackCode: true, cargoPaid: true, skuCodes: true },
+          select: { name: true, trackCode: true, platform: true, cargoPaid: true, skuCodes: true },
         });
         for (const p of prev) carried.set(rowKey(p), [...(carried.get(rowKey(p)) ?? []), p]);
+      }
+
+      // Bir marta kiritilgan nom hatto oxirgi qator o‘chirilganda ham ro‘yxatda qoladi.
+      const names = new Map<string, string>(BATCH_PLATFORMS.map((name) => [name.toLowerCase(), name]));
+      const custom = new Map<string, string>();
+      for (const { platform } of body.items) {
+        if (!platform) continue;
+        const key = platform.toLowerCase();
+        if (!names.has(key) && !custom.has(key)) custom.set(key, platform);
+      }
+      if (custom.size) {
+        const companyId = company.id;
+        const known = await tx.purchasePlatform.findMany({ where: { companyId, nameKey: { in: [...custom.keys()] } } });
+        for (const p of known) names.set(p.nameKey, p.name);
+        for (const [nameKey, name] of custom) {
+          if (names.has(nameKey)) continue;
+          const saved = await tx.purchasePlatform.upsert({
+            where: { companyId_nameKey: { companyId, nameKey } },
+            create: { companyId, nameKey, name },
+            update: { nameKey },
+          });
+          names.set(nameKey, saved.name);
+        }
       }
 
       await tx.purchaseBatchItem.deleteMany({ where: { batchId: id } });
@@ -621,12 +651,13 @@ router.put(
         // Maydonlar aniq sanab yoziladi: so'rovdagi ro'yxat (skuCodes) bazaga matn bo'lib tushadi
         data: body.items.map((it, position) => {
           // Nomi va trek kodi bir xil qatorlar navbat bilan — har biri o'zinikini oladi
-          const prev = keepPaid || keepCodes ? carried.get(rowKey(it))?.shift() : undefined;
+          const prev = carried.get(rowKey(it))?.shift();
           return {
             batchId: id,
             position,
             name: it.name,
             trackCode: it.trackCode,
+            platform: it.platform === undefined ? (prev?.platform ?? '') : (names.get(it.platform.toLowerCase()) ?? ''),
             qty: it.qty,
             priceCny: it.priceCny,
             cargoName: it.cargoName,

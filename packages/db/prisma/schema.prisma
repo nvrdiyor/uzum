@@ -134,6 +134,7 @@ model Company {
   scenarios       UnitScenario[]
   referralBonuses ReferralBonus[]
   purchaseBatches PurchaseBatch[]
+  purchasePlatforms PurchasePlatform[]
   invites          Invite[]
   competitorPrices CompetitorPrice[]
   debts            Debt[]
@@ -955,6 +956,16 @@ model UnitScenario {
   @@index([companyId])
 }
 
+/// Sotuvchi qo‘shgan xarid platformalari UZUM va MY partiyalari uchun umumiy.
+model PurchasePlatform {
+  companyId String
+  nameKey   String
+  name      String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, nameKey])
+}
+
 /**
  * Xitoydan olingan tovar partiyasi (sotuvchining Excel jadvali o'rniga).
  * Kurs partiya uchun bir marta belgilanadi: keyin Markaziy bank kursi
@@ -1053,6 +1064,7 @@ model PurchaseBatchExtra {
 model PurchaseBatchItem {
   id        String @id @default(cuid())
   batchId   String
+  platform  String @default("")
   position  Int    @default(0)
   name      String @default("")
   trackCode String @default("")

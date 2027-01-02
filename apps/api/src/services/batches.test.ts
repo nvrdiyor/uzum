@@ -100,4 +100,34 @@ test('MY batches have independent totals, order, profit settings and shipment st
   assert.equal(regular.personal, false);
   assert.equal(regular.forUzum, true);
   assert.equal((await list('?tab=my')).total, 2);
+
+  await suite.test('platforms persist per item and company across both tabs, without altering costs', async () => {
+    const detail = async (id: string) => (await get('/batches/' + id)).json() as Promise<BatchDetail>;
+    const write = (batch: BatchDetail, items: (typeof item & { platform?: string })[], status = 200) =>
+      save<BatchDetail>('/' + batch.id, { name: batch.name, rate: batch.rate, expectedUpdatedAt: batch.updatedAt, items }, status);
+    const original = await detail(existing.id);
+    assert.equal(original.items[0].platform, '');
+    const tagged = await write(original, [{ ...item, platform: ' pdd ' }]);
+    assert.equal(tagged.items[0].platform, 'PDD');
+    assert.deepEqual(tagged.totals, original.totals);
+    const oldClient = await write(tagged, [item]);
+    assert.equal(oldClient.items[0].platform, 'PDD');
+    const withCustom = await write(oldClient, ['1688', 'taobao', ' Ali   Express ', 'ALI EXPRESS'].map(platform => ({ ...item, platform })));
+    assert.deepEqual(withCustom.items.map(i => i.platform), ['1688', 'Taobao', 'Ali Express', 'Ali Express']);
+    assert.deepEqual(withCustom.platformNames, ['Ali Express']);
+    await write(withCustom, [{ ...item, platform: 'X'.repeat(61) }], 400);
+    await write(withCustom, [{ ...item, platform: 'invalid\u0000platform' }], 400);
+    const carried = await write(withCustom, [item, item, item, item]);
+    assert.deepEqual(carried.items.map(i => i.platform), withCustom.items.map(i => i.platform));
+    const cleared = await write(carried, [{ ...item, platform: '' }]);
+    assert.equal(cleared.items[0].platform, '');
+    assert.deepEqual(cleared.platformNames, ['Ali Express']);
+    const other = await prisma.company.create({ data: { name: 'Other' } });
+    await prisma.purchasePlatform.create({ data: { companyId: other.id, nameKey: 'other', name: 'Other' } });
+    const standard = await detail(legacy.id);
+    assert.deepEqual(standard.platformNames, ['Ali Express']);
+    await write(standard, [{ ...item, platform: 'ali express' }]);
+    assert.equal((await detail(legacy.id)).items[0].platform, 'Ali Express');
+    assert.deepEqual((await detail(legacy.id)).totals, standard.totals);
+  });
 });
